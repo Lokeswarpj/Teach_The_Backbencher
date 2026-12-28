@@ -498,3 +498,20 @@ export function applyMisconceptionOutcome(
     askButWhy: false,
   };
 }
+
+/**
+ * Fires the "Wait, I think it's the opposite?" misconception challenge once per session,
+ * strictly after the student has given at least one real explanation (coveredCount + wrongCount > 0).
+ * Random letters, empty inputs, and off-topic replies (0 covered, 0 wrong) keep showing the normal doubt.
+ */
+export function shouldTriggerMisconceptionChallenge(params: {
+  hasMisconception: boolean;
+  alreadyTriggered: boolean;
+  coveredCount: number;
+  wrongCount: number;
+}): boolean {
+  if (!params.hasMisconception || params.alreadyTriggered) {
+    return false;
+  }
+  return params.coveredCount + params.wrongCount > 0;
+}

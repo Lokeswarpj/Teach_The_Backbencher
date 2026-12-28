@@ -4,6 +4,7 @@ import {
   applyMisconceptionOutcome,
   enforceMisconceptionVerdict,
   isBareNegationOrEmpty,
+  shouldTriggerMisconceptionChallenge,
 } from "../scoring";
 import { BUILT_IN_TOPICS } from "../topics";
 import type { CoverageMap, MisconceptionSessionState } from "../types";
@@ -192,5 +193,52 @@ describe("Misconception judging guards & scoring", () => {
     );
     expect(checked.verdict).toBe("unclear");
     expect(checked.quoteRejected).toBe(true);
+  });
+
+  it("6. Trigger guard: skips gibberish/empty/off-topic (0 engaged) and fires once on first real explanation", () => {
+    expect(
+      shouldTriggerMisconceptionChallenge({
+        hasMisconception: true,
+        alreadyTriggered: false,
+        coveredCount: 0,
+        wrongCount: 0,
+      }),
+    ).toBe(false);
+
+    expect(
+      shouldTriggerMisconceptionChallenge({
+        hasMisconception: true,
+        alreadyTriggered: false,
+        coveredCount: 1,
+        wrongCount: 0,
+      }),
+    ).toBe(true);
+
+    expect(
+      shouldTriggerMisconceptionChallenge({
+        hasMisconception: true,
+        alreadyTriggered: false,
+        coveredCount: 0,
+        wrongCount: 1,
+      }),
+    ).toBe(true);
+
+    expect(
+      shouldTriggerMisconceptionChallenge({
+        hasMisconception: true,
+        alreadyTriggered: true,
+        coveredCount: 3,
+        wrongCount: 0,
+      }),
+    ).toBe(false);
+
+    expect(
+      shouldTriggerMisconceptionChallenge({
+        hasMisconception: false,
+        alreadyTriggered: false,
+        coveredCount: 3,
+        wrongCount: 0,
+      }),
+    ).toBe(false);
   });
 });

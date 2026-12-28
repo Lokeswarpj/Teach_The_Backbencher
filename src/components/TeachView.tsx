@@ -3,7 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronDown, ChevronUp, Loader2, Mic, Square } from "lucide-react";
 import { getLanguageConfig } from "@/lib/languages";
-import { applyMisconceptionOutcome, countCoverage } from "@/lib/scoring";
+import {
+  applyMisconceptionOutcome,
+  countCoverage,
+  shouldTriggerMisconceptionChallenge,
+} from "@/lib/scoring";
 import { getLocalizedMisconceptionStatement } from "@/lib/topics";
 import type {
   LanguageCode,
@@ -412,9 +416,12 @@ export function TeachView({
       }
 
       const now = new Date().toISOString();
-      const shouldTriggerChallenge = Boolean(
-        nextTurnNumber === 1 && misconception && !session.misconceptionState,
-      );
+      const shouldTriggerChallenge = shouldTriggerMisconceptionChallenge({
+        hasMisconception: Boolean(misconception),
+        alreadyTriggered: Boolean(session.misconceptionState),
+        coveredCount: data.coveredCount ?? 0,
+        wrongCount: data.wrongCount ?? 0,
+      });
       const nextMisconceptionState: MisconceptionSessionState | undefined =
         shouldTriggerChallenge && misconception
           ? {
