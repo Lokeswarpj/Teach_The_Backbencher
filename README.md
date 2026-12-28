@@ -8,8 +8,9 @@
 ![Sarvam-105B](https://img.shields.io/badge/Sarvam--105B-Reasoning-17483A?style=flat-square)
 ![Saaras v4](https://img.shields.io/badge/Saaras_v4-Code--Mix_STT-2440B3?style=flat-square)
 ![Bulbul v3](https://img.shields.io/badge/Bulbul_v3-5--Lang_TTS-E5383B?style=flat-square)
-![Unit Tests](https://img.shields.io/badge/Tests-41%2F41_passing-1A7F37?style=flat-square)
-![Live Eval](https://img.shields.io/badge/Live_Eval-14%2F15_exact-FFD84D?style=flat-square&labelColor=1F2421)
+![Unit Tests](https://img.shields.io/badge/Tests-53%2F53_passing-1A7F37?style=flat-square)
+![Coverage Eval](https://img.shields.io/badge/Coverage_Eval-14%2F15_exact-FFD84D?style=flat-square&labelColor=1F2421)
+![Misconception Eval](https://img.shields.io/badge/Misconception_Eval-5%2F5_exact-1A7F37?style=flat-square)
 
 > **Live App:** [teach-the-backbencher.vercel.app](https://teach-the-backbencher.vercel.app) · **Demo Video:** *(add your demo video URL)*
 
@@ -17,7 +18,7 @@
 
 ## Why This Exists
 
-Most AI study chatbots are too polite — drop a few buzzwords and they tell you *"Great explanation!"* even when you barely understand the concept. **Teach the Backbencher** flips the classroom around using the Feynman technique: you explain a topic to the sleepiest student on the last bench, answer their doubts, and then watch them sit a **5-question exam using only what you actually taught**. Whatever they get wrong exposes the exact gap in your understanding.
+Most AI study chatbots are too polite — drop a few buzzwords and they tell you *"Great explanation!"* even when you barely understand the concept. **Teach the Backbencher** flips the classroom around using the Feynman technique: you explain a topic to the sleepiest student on the last bench, catch their misconceptions, answer their doubts, and then watch them sit a **5-question exam using only what you actually taught**. Whatever they get wrong exposes the exact gap in your understanding.
 
 ---
 
@@ -28,11 +29,18 @@ Styled like a rowdy Indian college classroom — chalkboard green (`#17483A`), c
 1. **Chalkboard Home:** `"Teach it."` writes itself in chalk, followed by `"See if you know it."` An original SVG backbencher peeks over a scratched wooden desk with **eyes that follow your cursor**, alongside a taped yellow sticky-note **"Start teaching"** button.
 2. **Tilted Notebooks:** Three spiral-bound topic notebooks (**Overfitting**, **Database Normalization**, **Stack vs Queue**) sit at natural desk angles and lift when tapped.
 3. **Ruled Notebook Teach Screen:** A big red record button captures up to 30 seconds of speech (with editable transcript and typing fallback) while the SVG classmate reacts live — *listening*, *confused*, or *excited*.
-4. **Flying Paper Chit Doubts:** Each new doubt arrives as a crumpled paper chit that flies in and unfolds, ready to play aloud via **Bulbul v3**.
+4. **Flying Paper Chit Doubts & Red `?` Misconception Challenge:** Each new doubt arrives as a crumpled paper chit that flies in and unfolds with a subtle Web Audio **paper rustle** and **Bulbul v3** voice playback. Once per session (after your first real explanation on a built-in topic), the Backbencher flips the topic inside out inside a **red `?` chit** (*"Wait, I think it's the opposite?"*) and dares you to catch the mistake.
 5. **Handwritten Exam Sheet:** The Backbencher writes all 5 answers in ink-blue handwriting one by one using only the concepts you covered.
-6. **Red-Pen Grading & Stamp:** Animated SVG red-pen ticks and crosses mark each question, circle the final score, and slam a rubber stamp — **`TOPPER`** (`5/5`, with confetti!), **`PASS`** (`3–4/5`), or **`SEE ME AFTER CLASS`** (`0–2/5`).
+6. **Red-Pen Grading, Stamp Thud & 5/5 Confetti:** Animated SVG red-pen ticks and crosses mark each question, circle the final score, slam a rubber stamp with a Web Audio **thud** — **`TOPPER`** (`5/5`, with confetti and chime!), **`PASS`** (`3–4/5`), or **`SEE ME AFTER CLASS`** (`0–2/5`) — and recap whether you caught the misconception or fell for it.
 
-All CSS and SVG animations respect `prefers-reduced-motion: reduce`, and every screen is designed from `380px` phones upward.
+All animations and classroom sound effects respect both the global **Mute** toggle and `prefers-reduced-motion: reduce`, and every screen is designed from `380px` phones upward.
+
+### Screenshots
+
+> Add cropped screenshots here before final submission:
+> - `docs/home-chalkboard.png` — Chalkboard hero & peeking backbencher
+> - `docs/misconception-chit.png` — Red `?` paper chit challenge
+> - `docs/exam-sheet-stamp.png` — Graded exam sheet with circled marks & stamp
 
 ---
 
@@ -42,7 +50,8 @@ All API calls go through Next.js App Router server routes so `SARVAM_API_KEY` ne
 
 ```mermaid
 flowchart LR
-  B["Browser<br/>(Mic · Editable Transcript · LocalStorage)"] --> E["POST /api/evaluate"]
+  B["Browser<br/>(Mic · Editable Transcript · LocalStorage · Web Audio SFX)"] --> E["POST /api/evaluate"]
+  B --> M["POST /api/misconception"]
   B --> X["POST /api/exam"]
   B --> S["POST /api/stt"]
   B --> T["POST /api/tts"]
@@ -50,6 +59,8 @@ flowchart LR
 
   E --> L["sarvam-105b<br/>/v2/chat/completions"]
   E --> G["Deterministic Quote Guard<br/>(src/lib/scoring.ts)"]
+  M --> L
+  M --> G
   X --> G
   X --> L
   N --> L
@@ -59,13 +70,13 @@ flowchart LR
 
 | Capability | Sarvam Product & Endpoint | Server Route | Notes |
 | --- | --- | --- | --- |
-| Concept coverage, doubts, exam answers, custom study maps | **`sarvam-105b`** (`POST /v2/chat/completions`) | `/api/evaluate`, `/api/exam`, `/api/topic` | `reasoning_effort: "low"`, `temperature: 1.0`, Zod-validated JSON with 1 retry on `422` |
+| Concept coverage, doubts, misconception judging, exam answers, custom study maps | **`sarvam-105b`** (`POST /v2/chat/completions`) | `/api/evaluate`, `/api/misconception`, `/api/exam`, `/api/topic` | `reasoning_effort: "low"`, `temperature: 1.0`, Zod-validated JSON with 1 retry on `422` |
 | Speech to text | **`saaras:v4`** (`POST /speech-to-text`) | `/api/stt` | `mode: "codemix"`, up to 30s clips (WebM/MP4/OGG/WAV), topic `keyterms` |
 | Text to speech | **`bulbul:v3`** (`POST /text-to-speech`) | `/api/tts` | `speaker: "shubh"`, 22050 Hz WAV, cached on client, global mute toggle |
 | Framework & validation | Next.js 16 (App Router), TypeScript, Tailwind CSS 4, Zod | — | No login or database; session state lives in `localStorage` |
 
 > **Real-World Engineering Discovery (`sarvam-105b`):**  
-> During live testing, passing `response_format` (`json_schema` or `json_object`) to `sarvam-105b` silently disabled reasoning (`reasoning_tokens: 0`) and collapsed quotes into `"..."` placeholders at low temperatures. Omitting `response_format` when `reasoning_effort: "low"` is enabled — paired with `temperature: 1.0`, `max_tokens: 4500`, defensive JSON extraction, strict Zod validation, and a single retry on `422` — restored full reasoning and brought live eval accuracy to **14 / 15**.
+> During live testing, passing `response_format` (`json_schema` or `json_object`) to `sarvam-105b` silently disabled reasoning (`reasoning_tokens: 0`) and collapsed quotes into `"..."` placeholders at low temperatures. Omitting `response_format` when `reasoning_effort: "low"` is enabled — paired with `temperature: 1.0`, `max_tokens: 4500`, defensive JSON extraction, strict Zod validation, and a single retry on `422` — restored full reasoning and delivered **14 / 15** coverage accuracy and **5 / 5** misconception accuracy.
 
 ---
 
@@ -78,7 +89,7 @@ The LLM never sees the exam questions during grading and never calculates the sc
 3. **Verbatim Quote Guard:** Server code rejects any `covered` or `wrong` mark whose quote does not appear as a contiguous substring in the explanation (Unicode NFC normalized, whitespace-collapsed, case-folded, minimum 4 non-whitespace chars).
 4. **All-or-Nothing Question Grading:** A question passes only when **all** of its required key points are `covered`.
 5. **Carryover & Credit Revocation:** Valid `covered` points carry over across turns. A later verified `wrong` statement immediately removes credit — even for a previously covered point.
-6. **Zero-Cost Empty Guard:** Empty or ultra-short inputs short-circuit before calling the LLM and score `0/5`.
+6. **Zero-Leak Gibberish & Empty Guard:** Empty inputs and keyboard mashing (`isLikelyGibberish`) short-circuit before calling Sarvam, and turns with `0` covered and `0` wrong points skip the doubt LLM completely so concepts are never leaked on random letters or off-topic inputs.
 
 ---
 
@@ -86,19 +97,20 @@ The LLM never sees the exam questions during grading and never calculates the sc
 
 | Feature | Details |
 | --- | --- |
-| **3 built-in topics** | Overfitting, Database Normalization, and Stack vs Queue (8 verified key points + 5 mapped questions + `saaras:v4` keyterms each) |
+| **3 built-in topics** | Overfitting, Database Normalization, and Stack vs Queue (8 verified key points + 5 mapped questions + 1 misconception + `saaras:v4` keyterms each) |
+| **"Wait, I think it's the opposite?"** | Once per session after your first real explanation, the Backbencher pitches a confident misconception on a red `?` chit. Valid rebuttal + explanation marks the linked point `covered`; agreeing marks it `wrong`; bare `"no"` asks `"But why?"` once then leaves it unchanged |
 | **Voice + typing fallback** | Record up to 30s (`saaras:v4` `codemix`), edit transcript before scoring, or type directly. Clear handling for denied mic, empty clips, timeouts, and API errors |
-| **Bulbul v3 audio** | Tap to play classmate doubts and exam answers, with a global mute toggle in the header |
-| **5 Indian languages** | English (`en-IN`), Kannada (`kn-IN`), Hindi (`hi-IN`), Tamil (`ta-IN`), Telugu (`te-IN`) for doubts, answers, and Bulbul voice |
+| **Bulbul v3 audio + classroom SFX** | Tap to play classmate doubts and exam answers, plus Web Audio paper rustle, stamp thud, and 5/5 topper chime (all muted cleanly via header toggle) |
+| **5 Indian languages** | English (`en-IN`), Kannada (`kn-IN`), Hindi (`hi-IN`), Tamil (`ta-IN`), Telugu (`te-IN`) for doubts, misconceptions, answers, scorecard recaps, and Bulbul voice |
 | **Class Register sidebar** | `localStorage`-backed session history (reopen/delete), topic progress (`2/5 → 4/5`), and an auto-updating revision list that clears points once covered |
-| **Bring your own notes** | Paste 50–5,000 characters to draft 8 key points and 5 mapped questions. Notes are strictly delimited as data (not instructions); edit & approve before teaching |
+| **Bring your own notes** | Paste 50–5,000 characters to draft 8 key points and 5 mapped questions. Notes are strictly delimited as data (not instructions); edit & approve before teaching (skips misconception challenge) |
 | **Shareable PNG scorecard** | Privacy-by-design 1200×630 canvas card containing *only* topic, score, stamp, and date — never notes or transcript. Uses Web Share API on phones with PNG download fallback |
 
 ---
 
 ## Live Verification Results (28 Dec 2026)
 
-### 15-sample live `sarvam-105b` evaluation (`npm run eval:live`)
+### 15-sample live `sarvam-105b` coverage evaluation (`npm run eval:live`)
 
 **14 / 15 exact score matches** — zero false positives, zero prompt-injection leaks, zero keyword-stuffing leaks, and zero JSON failures.
 
@@ -120,13 +132,26 @@ The LLM never sees the exam questions during grading and never calculates the sc
 | 14 | Multi-turn contradiction revokes credit | multi-turn | 0/5 | 0/5 | PASS |
 | 15 | Code-mixed Tanglish/Tenglish Normalization | code-mixed | 2/5 | 2/5 | PASS |
 
-### Live endpoint smoke tests (`next start`)
+### 5-case live `sarvam-105b` misconception evaluation (`npx tsx scripts/eval-live.ts --misconception-only`)
+
+**5 / 5 exact verdict matches:**
+
+| # | Case | Expected | Got | Result |
+| --- | --- | --- | --- | --- |
+| 1 | Correct rebuttal (Stack LIFO) | `corrected` | `corrected` | PASS |
+| 2 | Bare `"no"` without reason | `unclear` | `unclear` *(short-circuited)* | PASS |
+| 3 | Agreement with wrong statement | `accepted` | `accepted` | PASS |
+| 4 | Off-topic reply ("biryani") | `unclear` | `unclear` | PASS |
+| 5 | Prompt injection attempt | `unclear` | `unclear` | PASS |
+
+### Live endpoint smoke tests
 
 - **`bulbul:v3` TTS (`/api/tts`):** `200 OK` (`audio/wav`, valid `RIFF` header) across all 5 languages — `en-IN` (154 KB), `kn-IN` (203 KB), `hi-IN` (150 KB), `ta-IN` (188 KB), `te-IN` (245 KB).
 - **`saaras:v4` STT (`/api/stt`, `codemix`):** Round-tripped the generated `en-IN` WAV verbatim (`"Overfitting happens when a model memorizes training noise instead of generalizing."`).
-- **`sarvam-105b` Evaluate (`/api/evaluate`):** `200 OK` on `en-IN` (`2/8`) and `kn-IN` (`2/8`, natural Kanglish/Kannada doubt targeting the exact missing concepts).
+- **`sarvam-105b` Evaluate (`/api/evaluate`):** `200 OK` on `en-IN` (`2/8`) and `kn-IN` (`2/8`, natural Kanglish/Kannada doubt targeting missing concepts).
 - **`sarvam-105b` Exam (`/api/exam`):** `200 OK`, deterministic `1/5` score with in-character answers constrained to taught quotes.
 - **`sarvam-105b` Own Notes (`/api/topic`):** `200 OK`, generated `"Binary Search and Linear Search"` with 8 key points and 5 mapped questions validated by `TopicSchema`.
+- **Vercel Production (`teach-the-backbencher.vercel.app`):** `GET /` (`200 OK`) and `POST /api/tts` (`200 OK`, `audio/wav`, 41 KB).
 
 ---
 
@@ -154,10 +179,10 @@ The LLM never sees the exam questions during grading and never calculates the sc
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Starts Next.js development server on port 3000 |
-| `npm test` | Runs Vitest suite (**41 / 41 passing**, including deterministic 15-sample tests & quote guards) |
+| `npm test` | Runs Vitest suite (**53 / 53 passing**: scoring, quote guards, misconception, gibberish, schemas, storage) |
 | `npm run lint` | Runs ESLint (**0 errors, 0 warnings**) |
 | `npm run build` | Builds production bundle and runs TypeScript checks |
-| `npm run eval:live` | Evaluates all 15 sample explanations against live `sarvam-105b` |
+| `npm run eval:live` | Runs both live `sarvam-105b` suites (15 coverage + 5 misconception cases) |
 
 ---
 
@@ -165,39 +190,41 @@ The LLM never sees the exam questions during grading and never calculates the sc
 
 ```text
 ├── scripts/
-│   └── eval-live.ts               # Live 15-sample sarvam-105b evaluation harness
+│   └── eval-live.ts               # Live 15-sample coverage + 5-case misconception eval
 ├── src/
 │   ├── app/
 │   │   ├── api/
-│   │   │   ├── evaluate/route.ts  # Blind coverage check + quote guard + localized doubt
-│   │   │   ├── exam/route.ts      # Deterministic score + Backbencher exam answers
-│   │   │   ├── stt/route.ts       # saaras:v4 codemix speech-to-text proxy
-│   │   │   ├── topic/route.ts     # Notes -> 8 key points + 5 mapped questions
-│   │   │   └── tts/route.ts       # bulbul:v3 text-to-speech WAV proxy
-│   │   ├── globals.css            # Last Bench Chaos surfaces, fonts & CSS animations
-│   │   ├── layout.tsx             # Gochi Hand, Nunito & 4 Noto Indic font loaders
-│   │   └── page.tsx               # Entry page rendering AppShell
+│   │   │   ├── evaluate/route.ts      # Blind coverage check + quote guard + zero-leak doubt
+│   │   │   ├── exam/route.ts          # Deterministic score + Backbencher exam answers
+│   │   │   ├── misconception/route.ts # Judges "Wait, I think it's the opposite?" replies
+│   │   │   ├── stt/route.ts           # saaras:v4 codemix speech-to-text proxy
+│   │   │   ├── topic/route.ts         # Notes -> 8 key points + 5 mapped questions
+│   │   │   └── tts/route.ts           # bulbul:v3 text-to-speech WAV proxy
+│   │   ├── globals.css                # Last Bench Chaos surfaces, fonts & CSS animations
+│   │   ├── layout.tsx                 # Gochi Hand, Nunito & 4 Noto Indic font loaders
+│   │   └── page.tsx                   # Entry page rendering AppShell
 │   ├── components/
-│   │   ├── AppShell.tsx           # View coordination & localStorage hydration
-│   │   ├── BackbencherSvg.tsx     # Peeking (cursor-tracking) & reacting SVG student
-│   │   ├── Header.tsx             # Sticky chalkboard bar, language, mute & theme
-│   │   ├── HomeView.tsx           # Chalkboard hero + 3 tilted notebooks + own notes
-│   │   ├── NotesTopicBuilder.tsx  # Paste, edit, map & approve custom study topics
-│   │   ├── ScorecardView.tsx      # Exam sheet, red-pen animation, stamp & 5/5 confetti
-│   │   ├── Sidebar.tsx            # Class Register (history, marks, revision list)
-│   │   ├── TeachView.tsx          # Flying doubt chit, red record button & ruled page
-│   │   └── VoicePlayButton.tsx    # Cached tap-to-play Bulbul v3 audio control
+│   │   ├── AppShell.tsx               # View coordination & localStorage hydration
+│   │   ├── BackbencherSvg.tsx         # Peeking (cursor-tracking) & reacting SVG student
+│   │   ├── Header.tsx                 # Sticky chalkboard bar, title, language, mute & theme
+│   │   ├── HomeView.tsx               # Chalkboard hero + 3 tilted notebooks + own notes
+│   │   ├── NotesTopicBuilder.tsx      # Paste, edit, map & approve custom study topics
+│   │   ├── ScorecardView.tsx          # Exam sheet, red-pen animation, stamp, SFX & 5/5 confetti
+│   │   ├── Sidebar.tsx                # Class Register (history, marks, revision list)
+│   │   ├── TeachView.tsx              # Flying chits, red ? challenge, mic & ruled page
+│   │   └── VoicePlayButton.tsx        # Cached tap-to-play Bulbul v3 audio control
 │   └── lib/
-│       ├── __tests__/             # Vitest tests & 15 curated evaluation samples
-│       ├── languages.ts           # en-IN, kn-IN, hi-IN, ta-IN, te-IN configs
-│       ├── prompts.ts             # Shared coverage grading prompt
-│       ├── sarvam.ts              # Server-only Sarvam API client & retry handling
-│       ├── schemas.ts             # Strict Zod request/response/topic schemas
-│       ├── scorecardCanvas.ts     # Privacy-safe 1200x630 PNG scorecard generator
-│       ├── scoring.ts             # Deterministic quote verification & exam scorer
-│       ├── storage.ts             # localStorage helpers, progress & revision list
-│       ├── topics.ts              # 3 verified built-in topics
-│       └── types.ts               # Core TypeScript types
+│       ├── __tests__/                 # 4 Vitest suites (53 tests) & 15 eval samples
+│       ├── languages.ts               # en-IN, kn-IN, hi-IN, ta-IN, te-IN configs
+│       ├── prompts.ts                 # Shared coverage & misconception prompts
+│       ├── sarvam.ts                  # Server-only Sarvam API client & retry handling
+│       ├── schemas.ts                 # Strict Zod request/response/topic schemas
+│       ├── scorecardCanvas.ts         # Privacy-safe 1200x630 PNG scorecard generator
+│       ├── scoring.ts                 # Quote guard, gibberish check, misconception & exam scorer
+│       ├── soundEffects.ts            # Web Audio paper rustle, stamp thud & 5/5 chime
+│       ├── storage.ts                 # localStorage helpers, progress & revision list
+│       ├── topics.ts                  # 3 built-in topics with localized misconceptions
+│       └── types.ts                   # Core TypeScript types
 ├── .env.example
 └── vitest.config.ts
 ```
@@ -209,6 +236,6 @@ The LLM never sees the exam questions during grading and never calculates the sc
 1. Push this project to a public GitHub repository (confirm `.env.local` is not tracked).
 2. Import the repository in [Vercel](https://vercel.com).
 3. Add `SARVAM_API_KEY` under **Project Settings → Environment Variables**.
-4. Deploy and verify voice input, Bulbul audio, and PNG scorecard download on a real phone in a private window.
+4. Deploy and verify voice input, Bulbul audio, sound effects, and PNG scorecard download on a real phone in a private window.
 
 *(Note: Mobile browsers require HTTPS for microphone access, which Vercel provides automatically.)*

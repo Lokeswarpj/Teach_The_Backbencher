@@ -8,6 +8,7 @@ import {
   renderScorecardPng,
   shareOrDownloadScorecard,
 } from "@/lib/scorecardCanvas";
+import { playStampThud, playTopperChime } from "@/lib/soundEffects";
 import { getLocalizedMisconceptionCorrectIdea } from "@/lib/topics";
 import type {
   ExamResult,
@@ -201,6 +202,29 @@ export function ScorecardView({
     frameId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frameId);
   }, [examResult.score, previousScore]);
+
+  // Play rubber-stamp thud when stamp slams (plus topper chime strictly on 5/5)
+  useEffect(() => {
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (muted || prefersReducedMotion) return;
+
+    const thudTimer = setTimeout(() => {
+      playStampThud(false);
+    }, stampSlamDelay + 90);
+
+    const chimeTimer = isTopper
+      ? setTimeout(() => {
+          playTopperChime(false);
+        }, stampSlamDelay + 310)
+      : null;
+
+    return () => {
+      clearTimeout(thudTimer);
+      if (chimeTimer) clearTimeout(chimeTimer);
+    };
+  }, [examResult.takenAt, isTopper, muted, stampSlamDelay]);
 
   useEffect(() => {
     if (shareOpen && previewCanvasRef.current) {

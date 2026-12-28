@@ -52,7 +52,10 @@ export function Header({
             >
               B
             </span>
-            <span className="truncate font-chalk text-[21px] leading-none tracking-[0.01em] text-[#F7F5E9] sm:text-[24px]">
+            <span className="truncate font-chalk text-[20px] leading-none tracking-[0.01em] text-[#F7F5E9] sm:text-[23px]">
+              Teach the Backbencher
+            </span>
+            <span className="hidden shrink-0 -rotate-2 rounded bg-[#FFD84D]/90 px-1.5 py-0.5 font-body text-[10px] font-extrabold tracking-[0.04em] text-[#1F2421] uppercase md:inline-flex">
               Last Bench Chaos
             </span>
           </button>

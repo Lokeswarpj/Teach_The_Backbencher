@@ -8,6 +8,7 @@ import {
   countCoverage,
   shouldTriggerMisconceptionChallenge,
 } from "@/lib/scoring";
+import { playPaperRustle } from "@/lib/soundEffects";
 import { getLocalizedMisconceptionStatement } from "@/lib/topics";
 import type {
   LanguageCode,
@@ -114,6 +115,20 @@ export function TeachView({
       mood = "confused";
     }
   }
+
+  const lastChitKeyRef = useRef<string>("");
+  const currentChitKey = `chit-${session.misconceptionState?.status ?? "normal"}-${session.turns.length}`;
+
+  useEffect(() => {
+    if (session.turns.length === 0) {
+      lastChitKeyRef.current = currentChitKey;
+      return;
+    }
+    if (lastChitKeyRef.current !== currentChitKey) {
+      lastChitKeyRef.current = currentChitKey;
+      playPaperRustle(muted);
+    }
+  }, [currentChitKey, session.turns.length, muted]);
 
   useEffect(() => {
     return () => {
