@@ -14,6 +14,27 @@ export interface Question {
   requiredPointIds: string[];
 }
 
+export interface Misconception {
+  id: string;
+  statement: string;
+  correctIdea: string;
+  linkedPointId: string;
+  localizedStatements?: Partial<Record<LanguageCode, string>>;
+  localizedCorrectIdeas?: Partial<Record<LanguageCode, string>>;
+}
+
+export type MisconceptionVerdict = "corrected" | "accepted" | "unclear";
+
+export interface MisconceptionSessionState {
+  misconceptionId: string;
+  linkedPointId: string;
+  status: "pending" | "asked_why" | "resolved";
+  finalVerdict?: MisconceptionVerdict;
+  quote?: string;
+  reply?: string;
+  resolvedAt?: string;
+}
+
 export interface Topic {
   id: string;
   title: string;
@@ -21,6 +42,7 @@ export interface Topic {
   keyPoints: KeyPoint[];
   questions: Question[];
   keyterms: string[];
+  misconception?: Misconception;
   isCustom?: boolean;
   createdAt?: string;
 }
@@ -80,6 +102,7 @@ export interface SessionRecord {
   coverage: CoverageMap;
   turns: TeachTurn[];
   examHistory: ExamResult[];
+  misconceptionState?: MisconceptionSessionState;
   createdAt: string;
   updatedAt: string;
 }

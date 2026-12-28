@@ -2,6 +2,8 @@ import type {
   CoverageMap,
   ExamResult,
   KeyPoint,
+  MisconceptionSessionState,
+  MisconceptionVerdict,
   PointEvaluation,
   PointStatus,
   Question,
@@ -265,5 +267,234 @@ export function scoreExam(
     total: questions.length,
     questions: results,
     takenAt,
+  };
+}
+
+const BARE_NEGATION_SET = new Set([
+  "no",
+  "nope",
+  "nah",
+  "never",
+  "wrong",
+  "false",
+  "incorrect",
+  "not right",
+  "thats wrong",
+  "that's wrong",
+  "that is wrong",
+  "no its not",
+  "no it's not",
+  "it is wrong",
+  "its wrong",
+  "it's wrong",
+  "not true",
+  "nahi",
+  "nahin",
+  "galat",
+  "galat hai",
+  "illa",
+  "illaa",
+  "tappu",
+  "thappu",
+  "ledu",
+  "kaadu",
+]);
+
+/**
+ * Returns true if a misconception reply is empty, whitespace-only, or just a bare
+ * negation/rejection (like "no", "wrong", "nahi") with no explanation of why.
+ * Used to short-circuit and guarantee bare rejections are judged "unclear".
+ */
+export function isBareNegationOrEmpty(reply: string): boolean {
+  if (typeof reply !== "string") return true;
+  const normalized = reply
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/[.,!?;:~`"“”‘’()[\]{}]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!normalized || normalized.replace(/\s+/g, "").length < 2) {
+    return true;
+  }
+
+  if (BARE_NEGATION_SET.has(normalized)) {
+    return true;
+  }
+
+  // Catch bare repeated negations like "no no", "no wrong", "nope false"
+  const tokens = normalized.split(" ");
+  if (
+    tokens.length <= 2 &&
+    tokens.every((tok) =>
+      [
+        "no",
+        "nope",
+        "nah",
+        "wrong",
+        "false",
+        "incorrect",
+        "nahi",
+        "galat",
+        "illa",
+        "illaa",
+        "tappu",
+        "thappu",
+        "ledu",
+        "kaadu",
+        "not",
+        "really",
+        "it",
+        "is",
+        "thats",
+        "that's",
+        "bro",
+        "yaar",
+      ].includes(tok),
+    )
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Code-level guard for the "Wait, I think it's the opposite?" verdict:
+ * - Bare negations or empty replies can NEVER be "corrected".
+ * - "corrected" REQUIRES a verbatim quote from `reply` (>= 4 non-space chars).
+ * - "accepted" rejects fabricated quotes that are not substrings of `reply`.
+ */
+export function enforceMisconceptionVerdict(
+  rawVerdict: MisconceptionVerdict,
+  rawQuote: string,
+  reply: string,
+): { verdict: MisconceptionVerdict; quote: string; quoteRejected: boolean } {
+  const cleanedRawQuote = (rawQuote ?? "").trim();
+
+  if (!reply || !reply.trim()) {
+    return { verdict: "unclear", quote: "", quoteRejected: false };
+  }
+
+  if (rawVerdict === "corrected") {
+    if (isBareNegationOrEmpty(reply)) {
+      return { verdict: "unclear", quote: "", quoteRejected: false };
+    }
+    if (!verifyQuoteInExplanation(cleanedRawQuote, reply)) {
+      return { verdict: "unclear", quote: "", quoteRejected: true };
+    }
+    return {
+      verdict: "corrected",
+      quote: stripWrappingPunctuation(cleanedRawQuote),
+      quoteRejected: false,
+    };
+  }
+
+  if (rawVerdict === "accepted") {
+    const normalizedQuote = normalizeForQuoteMatch(stripWrappingPunctuation(cleanedRawQuote));
+    const normalizedReply = normalizeForQuoteMatch(reply);
+    const shortValid =
+      normalizedQuote.length >= 2 && normalizedReply.includes(normalizedQuote);
+
+    if (cleanedRawQuote.length > 0 && !verifyQuoteInExplanation(cleanedRawQuote, reply) && !shortValid) {
+      return { verdict: "unclear", quote: "", quoteRejected: true };
+    }
+    return {
+      verdict: "accepted",
+      quote: stripWrappingPunctuation(cleanedRawQuote) || reply.trim().slice(0, 120),
+      quoteRejected: false,
+    };
+  }
+
+  return { verdict: "unclear", quote: "", quoteRejected: false };
+}
+
+/**
+ * Deterministic state + coverage update after judging a misconception reply:
+ * - corrected: marks linkedPointId as "covered", resolves challenge.
+ * - accepted:  marks linkedPointId as "wrong" (removes credit if previously covered!), resolves.
+ * - unclear:   leaves coverage UNCHANGED. Asks "But why?" once (pending -> asked_why),
+ *              then resolves on the second unclear reply.
+ */
+export function applyMisconceptionOutcome(
+  coverage: CoverageMap,
+  state: MisconceptionSessionState,
+  verdict: MisconceptionVerdict,
+  quote: string,
+  reply: string,
+  turnNumber: number,
+  now: string = new Date().toISOString(),
+): {
+  nextCoverage: CoverageMap;
+  nextState: MisconceptionSessionState;
+  askButWhy: boolean;
+} {
+  const nextCoverage: CoverageMap = { ...coverage };
+
+  if (verdict === "corrected") {
+    nextCoverage[state.linkedPointId] = {
+      status: "covered",
+      quote,
+      reason: "Caught and explained the Backbencher's misconception.",
+      turnNumber,
+    };
+    return {
+      nextCoverage,
+      nextState: {
+        ...state,
+        status: "resolved",
+        finalVerdict: "corrected",
+        quote,
+        reply,
+        resolvedAt: now,
+      },
+      askButWhy: false,
+    };
+  }
+
+  if (verdict === "accepted") {
+    nextCoverage[state.linkedPointId] = {
+      status: "wrong",
+      quote,
+      reason: "Agreed with the Backbencher's misconception.",
+      turnNumber,
+    };
+    return {
+      nextCoverage,
+      nextState: {
+        ...state,
+        status: "resolved",
+        finalVerdict: "accepted",
+        quote,
+        reply,
+        resolvedAt: now,
+      },
+      askButWhy: false,
+    };
+  }
+
+  // Unclear: leave linkedPointId completely unchanged
+  if (state.status === "pending") {
+    return {
+      nextCoverage,
+      nextState: {
+        ...state,
+        status: "asked_why",
+        reply,
+      },
+      askButWhy: true,
+    };
+  }
+
+  return {
+    nextCoverage,
+    nextState: {
+      ...state,
+      status: "resolved",
+      finalVerdict: "unclear",
+      reply,
+      resolvedAt: now,
+    },
+    askButWhy: false,
   };
 }

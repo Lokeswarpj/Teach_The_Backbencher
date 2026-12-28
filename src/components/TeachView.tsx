@@ -3,8 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronDown, ChevronUp, Loader2, Mic, Square } from "lucide-react";
 import { getLanguageConfig } from "@/lib/languages";
-import { countCoverage } from "@/lib/scoring";
-import type { LanguageCode, PointEvaluation, SessionRecord, Topic } from "@/lib/types";
+import { applyMisconceptionOutcome, countCoverage } from "@/lib/scoring";
+import { getLocalizedMisconceptionStatement } from "@/lib/topics";
+import type {
+  LanguageCode,
+  MisconceptionSessionState,
+  MisconceptionVerdict,
+  PointEvaluation,
+  SessionRecord,
+  Topic,
+} from "@/lib/types";
 import { type BackbencherMood, ReactingBackbencher } from "./BackbencherSvg";
 import { VoicePlayButton } from "./VoicePlayButton";
 
@@ -65,15 +73,30 @@ export function TeachView({
   const langConfig = getLanguageConfig(language);
   const counts = countCoverage(topic.keyPoints, session.coverage);
   const latestTurn = session.turns.length > 0 ? session.turns[session.turns.length - 1] : null;
-  const activeDoubt =
-    latestTurn?.doubt ??
-    `Pssst… I bunked the lecture on ${topic.title}. Explain it fast before sir comes back!`;
+  const misconception = !topic.isCustom ? topic.misconception : undefined;
+  const activeChallenge = Boolean(
+    misconception &&
+      session.misconceptionState &&
+      (session.misconceptionState.status === "pending" ||
+        session.misconceptionState.status === "asked_why"),
+  );
+  const localizedStatement = misconception
+    ? getLocalizedMisconceptionStatement(misconception, language)
+    : "";
+  const activeDoubt = activeChallenge
+    ? session.misconceptionState?.status === "asked_why"
+      ? langConfig.misconceptionButWhy
+      : localizedStatement
+    : latestTurn?.doubt ??
+      `Pssst… I bunked the lecture on ${topic.title}. Explain it fast before sir comes back!`;
   const allCovered = counts.coveredCount === topic.keyPoints.length;
 
   // Determine live student reaction mood
   let mood: BackbencherMood = "idle";
   if (isRecording || isTranscribing) {
     mood = "listening";
+  } else if (activeChallenge) {
+    mood = "confused";
   } else if (allCovered) {
     mood = "excited";
   } else if (latestTurn) {
@@ -262,6 +285,95 @@ export function TeachView({
     const nextTurnNumber = session.turns.length + 1;
     const trimmed = explanation.trim();
 
+    // If the "Wait, I think it's the opposite?" misconception challenge is active,
+    // route the student's reply to /api/misconception instead of /api/evaluate.
+    if (activeChallenge && misconception && session.misconceptionState) {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 35000);
+        let response: Response;
+        try {
+          response = await fetch("/api/misconception", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              statement: misconception.statement,
+              correctIdea: misconception.correctIdea,
+              reply: trimmed,
+              language,
+            }),
+            signal: controller.signal,
+          });
+        } finally {
+          clearTimeout(timeout);
+        }
+
+        const data = (await response.json()) as {
+          verdict?: MisconceptionVerdict;
+          quote?: string;
+          error?: string;
+        };
+
+        if (!response.ok || !data.verdict) {
+          setError(data.error ?? "Could not check your reply. Please try again.");
+          return;
+        }
+
+        const now = new Date().toISOString();
+        const { nextCoverage, nextState, askButWhy } = applyMisconceptionOutcome(
+          session.coverage,
+          session.misconceptionState,
+          data.verdict,
+          data.quote ?? "",
+          trimmed,
+          nextTurnNumber,
+          now,
+        );
+
+        const nextCounts = countCoverage(topic.keyPoints, nextCoverage);
+        const reactionText = askButWhy
+          ? langConfig.misconceptionButWhy
+          : data.verdict === "corrected"
+            ? langConfig.misconceptionCaughtReaction
+            : data.verdict === "accepted"
+              ? langConfig.misconceptionFellReaction
+              : langConfig.misconceptionUnclearMoveOn;
+
+        const updatedSession: SessionRecord = {
+          ...session,
+          language,
+          coverage: nextCoverage,
+          misconceptionState: nextState,
+          turns: [
+            ...session.turns,
+            {
+              turnNumber: nextTurnNumber,
+              explanation: trimmed || "(empty reply)",
+              doubt: reactionText,
+              turnEvaluations: [],
+              coveredCount: nextCounts.coveredCount,
+              wrongCount: nextCounts.wrongCount,
+              missingCount: nextCounts.missingCount,
+              createdAt: now,
+            },
+          ],
+          updatedAt: now,
+        };
+
+        onUpdateSession(updatedSession);
+        setExplanation("");
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") {
+          setError("Checking your reply took too long. Please retry in a moment.");
+        } else {
+          setError("Network error while checking your reply. Please check your connection.");
+        }
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 35000);
@@ -300,16 +412,33 @@ export function TeachView({
       }
 
       const now = new Date().toISOString();
+      const shouldTriggerChallenge = Boolean(
+        nextTurnNumber === 1 && misconception && !session.misconceptionState,
+      );
+      const nextMisconceptionState: MisconceptionSessionState | undefined =
+        shouldTriggerChallenge && misconception
+          ? {
+              misconceptionId: misconception.id,
+              linkedPointId: misconception.linkedPointId,
+              status: "pending",
+            }
+          : session.misconceptionState;
+      const turnDoubt =
+        shouldTriggerChallenge && misconception
+          ? getLocalizedMisconceptionStatement(misconception, language)
+          : data.doubt ?? langConfig.emptyInputDoubt;
+
       const updatedSession: SessionRecord = {
         ...session,
         language,
         coverage: data.mergedCoverage,
+        misconceptionState: nextMisconceptionState,
         turns: [
           ...session.turns,
           {
             turnNumber: nextTurnNumber,
             explanation: trimmed || "(empty explanation)",
-            doubt: data.doubt ?? langConfig.emptyInputDoubt,
+            doubt: turnDoubt,
             turnEvaluations: data.turnEvaluations,
             coveredCount: data.coveredCount ?? 0,
             wrongCount: data.wrongCount ?? 0,
@@ -385,29 +514,61 @@ export function TeachView({
           </div>
         </div>
 
-        {/* 4. Flying crumpled paper chit for the doubt */}
+        {/* 4. Flying crumpled paper chit for the doubt or misconception challenge */}
         <section aria-live="polite" className="mt-6">
           <div
-            key={`chit-${session.turns.length}-${activeDoubt.slice(0, 18)}`}
-            className="chit-paper animate-chit-unfold relative rounded-[8px] border border-[#1F2421]/15 p-5 sm:p-6"
+            key={`chit-${session.misconceptionState?.status ?? "normal"}-${session.turns.length}-${activeDoubt.slice(0, 18)}`}
+            className={`chit-paper animate-chit-unfold relative rounded-[8px] p-5 sm:p-6 ${
+              activeChallenge
+                ? "border-2 border-dashed border-[#E5383B]"
+                : "border border-[#1F2421]/15"
+            }`}
           >
             {/* Tiny tape corner */}
             <span
               aria-hidden="true"
-              className="absolute -top-2.5 right-6 h-5 w-14 rotate-6 rounded-[2px] border border-[#1F2421]/10 bg-[#FFD84D]/80"
+              className={`absolute -top-2.5 right-6 h-5 w-14 rotate-6 rounded-[2px] border border-[#1F2421]/10 ${
+                activeChallenge ? "bg-[#E5383B]/85" : "bg-[#FFD84D]/80"
+              }`}
             />
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#2440B3]/25 pb-2">
-              <span className="font-chalk text-[18px] text-[#E5383B]">
-                Pssst… back-bench chit ({langConfig.nativeName})
+            <div
+              className={`flex flex-wrap items-center justify-between gap-2 border-b border-dashed pb-2 ${
+                activeChallenge ? "border-[#E5383B]/40" : "border-[#2440B3]/25"
+              }`}
+            >
+              <span className="flex items-center gap-2 font-chalk text-[18px] text-[#E5383B]">
+                {activeChallenge && (
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-7 w-7 shrink-0 -rotate-6 items-center justify-center rounded-full border-2 border-[#E5383B] bg-[#FFFDF4] font-chalk text-[22px] leading-none text-[#E5383B]"
+                  >
+                    ?
+                  </span>
+                )}
+                {activeChallenge
+                  ? langConfig.misconceptionBadge
+                  : `Pssst… back-bench chit (${langConfig.nativeName})`}
               </span>
               <span className="font-body text-[12px] font-bold text-[#525952]">
-                {session.turns.length === 0 ? "First doubt" : `Turn ${session.turns.length}`}
+                {activeChallenge
+                  ? session.misconceptionState?.status === "asked_why"
+                    ? "Explain why"
+                    : "Is this right?"
+                  : session.turns.length === 0
+                    ? "First doubt"
+                    : `Turn ${session.turns.length}`}
               </span>
             </div>
 
             <p className="mt-3 font-body text-[16px] leading-[1.55] font-bold text-[#1F2421] sm:text-[17px]">
               {activeDoubt}
             </p>
+
+            {activeChallenge && session.misconceptionState?.status === "asked_why" && (
+              <p className="mt-2 rounded-md border-l-4 border-[#E5383B] bg-[#E5383B]/[0.06] px-3 py-1.5 font-body text-[13px] font-semibold text-[#525952]">
+                “{localizedStatement}”
+              </p>
+            )}
 
             <div className="mt-4">
               <VoicePlayButton text={activeDoubt} language={language} muted={muted} />
@@ -493,7 +654,13 @@ export function TeachView({
             className="inline-flex h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[10px] border-2 border-[#FFFDF4]/25 bg-[#2440B3] px-6 font-body text-[16px] font-extrabold text-[#FFFDF4] shadow-md transition-colors hover:bg-[#1B318D] disabled:opacity-60"
           >
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-            {submitting ? "Checking quotes…" : "Send explanation"}
+            {submitting
+              ? activeChallenge
+                ? "Checking reply…"
+                : "Checking quotes…"
+              : activeChallenge
+                ? "Reply to challenge"
+                : "Send explanation"}
           </button>
 
           <button

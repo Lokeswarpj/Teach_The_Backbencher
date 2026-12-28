@@ -329,6 +329,7 @@ export function AppShell() {
             previousScore={previousScore}
             language={state.preferences.language}
             muted={state.preferences.muted}
+            misconceptionState={activeSession.misconceptionState}
             onTeachAgain={() => {
               setExamError(null);
               setView("teach");

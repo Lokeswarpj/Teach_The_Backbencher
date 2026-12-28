@@ -11,6 +11,13 @@ export interface LanguageConfig {
   fallbackPassedPrefix: string;
   fallbackFailedAnswer: string;
   fallbackWrongAnswer: string;
+  misconceptionBadge: string;
+  misconceptionButWhy: string;
+  misconceptionCaughtLabel: string;
+  misconceptionFellLabel: string;
+  misconceptionCaughtReaction: string;
+  misconceptionFellReaction: string;
+  misconceptionUnclearMoveOn: string;
 }
 
 export const SUPPORTED_LANGUAGES: LanguageConfig[] = [
@@ -30,6 +37,16 @@ export const SUPPORTED_LANGUAGES: LanguageConfig[] = [
       "Uhh, you didn't really explain that part clearly, so I'm completely blanking on this one.",
     fallbackWrongAnswer:
       "Wait, I wrote down what you told me earlier, and now I'm mixed up on this point.",
+    misconceptionBadge: "Wait, I think it's the opposite?",
+    misconceptionButWhy: "But why? Explain what's actually wrong with what I said.",
+    misconceptionCaughtLabel: "You caught my mistake",
+    misconceptionFellLabel: "You fell for it",
+    misconceptionCaughtReaction:
+      "Whoa, nice catch! Okay I scratched that out and wrote down your explanation. Keep going, what else should I know?",
+    misconceptionFellReaction:
+      "Sweet, so I was right! Writing that down in bold for the exam. What else do I need to know?",
+    misconceptionUnclearMoveOn:
+      "Hmm, still not totally sure why — let's move on! Tell me the rest of the topic or hit the 5-Q test.",
   },
   {
     code: "kn-IN",
@@ -47,6 +64,16 @@ export const SUPPORTED_LANGUAGES: LanguageConfig[] = [
       "ಅಯ್ಯೋ, ಈ ಭಾಗವನ್ನು ನೀನು ಇನ್ನೂ ಸ್ಪಷ್ಟವಾಗಿ ಹೇಳಿಲ್ಲ, ಅದಕ್ಕೆ ನನಗೆ ಉತ್ತರ ಗೊತ್ತಾಗ್ತಿಲ್ಲ.",
     fallbackWrongAnswer:
       "ನೀನು ಮೊದಲು ಹೇಳಿದ್ದನ್ನೇ ಬರೆದುಕೊಂಡಿದ್ದೀನಿ, ಆದರೆ ಈಗ ಸ್ವಲ್ಪ ಗೊಂದಲ ಆಗ್ತಿದೆ.",
+    misconceptionBadge: "ತಡಿ, ಇದು ಉಲ್ಟಾ ಅಲ್ಲವಾ?",
+    misconceptionButWhy: "ಆದ್ರೆ ಯಾಕೆ? ನಾನು ಹೇಳಿದ್ದರಲ್ಲಿ ಏನು ತಪ್ಪು ಅಂತ ಸ್ವಲ್ಪ ವಿವರಿಸು.",
+    misconceptionCaughtLabel: "ನೀನು ನನ್ನ ತಪ್ಪನ್ನು ಹಿಡಿದೆ",
+    misconceptionFellLabel: "ನೀನು ನನ್ನ ಮಾತನ್ನು ನಂಬಿಬಿಟ್ಟೆ",
+    misconceptionCaughtReaction:
+      "ಓಹ್, ಒಳ್ಳೆ ಕ್ಯಾಚ್! ಅದನ್ನು ಹೊಡೆದು ಹಾಕಿ ನೀನು ಹೇಳಿದ್ದನ್ನೇ ಬರೆದುಕೊಂಡೆ. ಮುಂದೆ ಏನು ಅಂತ ಹೇಳು!",
+    misconceptionFellReaction:
+      "ಸೂಪರ್, ಅಂದ್ರೆ ನಾನು ಹೇಳಿದ್ದೇ ಸರಿ! ಪರೀಕ್ಷೆಗಾಗಿ ಬರೆದುಕೊಳ್ತೀನಿ. ಇನ್ನೇನು ಕಲಿಬೇಕು?",
+    misconceptionUnclearMoveOn:
+      "ಹ್ಮ್, ಇನ್ನೂ ಕ್ಲಿಯರ್ ಆಗಿಲ್ಲ — ಪರವಾಗಿಲ್ಲ, ಮುಂದಕ್ಕೆ ಹೋಗೋಣ! ಉಳಿದ ಭಾಗ ಹೇಳು ಅಥವಾ 5-Q ಟೆಸ್ಟ್ ಮಾಡು.",
   },
   {
     code: "hi-IN",
@@ -64,6 +91,16 @@ export const SUPPORTED_LANGUAGES: LanguageConfig[] = [
       "यार, तुमने ये वाला part ठीक से समझाया ही नहीं, इसलिए मुझे बिल्कुल idea नहीं है।",
     fallbackWrongAnswer:
       "जो तुमने पहले बताया था वो मैंने नोट किया, पर उसमें मैं थोड़ा confuse हो गया हूँ।",
+    misconceptionBadge: "रुको, मुझे लगता है इसका उल्टा होता है?",
+    misconceptionButWhy: "पर क्यों? मेरी बात में क्या गलत है, थोड़ा समझाओ ना।",
+    misconceptionCaughtLabel: "तुमने मेरी गलती पकड़ ली",
+    misconceptionFellLabel: "तुम मेरे झांसे में आ गए",
+    misconceptionCaughtReaction:
+      "वाह, बढ़िया पकड़ा! मैंने वो काट दिया और तुम्हारा जवाब नोट कर लिया। चलो अब आगे बताओ!",
+    misconceptionFellReaction:
+      "अरे वाह, मतलब मैं ही सही था! यही मोटा-मोटा नोट कर लेता हूँ। और क्या जानना है?",
+    misconceptionUnclearMoveOn:
+      "हम्म, अभी भी कारण समझ नहीं आया — कोई नहीं, आगे बढ़ते हैं! बाकी समझाओ या 5-Q टेस्ट चलाओ।",
   },
   {
     code: "ta-IN",
@@ -81,6 +118,16 @@ export const SUPPORTED_LANGUAGES: LanguageConfig[] = [
       "நீ இந்தப் பகுதியைத் தெளிவா சொல்லல, அதனால எனக்கு இதுக்குப் பதில் தெரியல.",
     fallbackWrongAnswer:
       "நீ முன்னாடி சொன்னதைக் குறிச்சு வச்சேன், ஆனா அதுல கொஞ்சம் குழப்பம் இருக்கு.",
+    misconceptionBadge: "இரு, இது தலைகீழா இல்லையா?",
+    misconceptionButWhy: "ஆனா ஏன்? நான் சொன்னதுல என்ன தப்புனு கொஞ்சம் விளக்கு.",
+    misconceptionCaughtLabel: "என் தப்பைப் பிடிச்சிட்ட",
+    misconceptionFellLabel: "என் பேச்சை நம்பிட்டியே",
+    misconceptionCaughtReaction:
+      "செம கேட்ச்! அதை அடிச்சிட்டு நீ சொன்னதை எழுதிக்கிட்டேன். அடுத்து என்னனு சொல்லு!",
+    misconceptionFellReaction:
+      "சூப்பர், அப்ப நான் சொன்னதுதான் சரி! எக்ஸாமுக்கு அடிக்கோடிட்டு எழுதிக்கிறேன்.",
+    misconceptionUnclearMoveOn:
+      "ம்ம், காரணம் இன்னும் புரியல — சரி அடுத்ததுக்குப் போலாம்! மீதிய சொல்லு இல்லனா 5-Q டெஸ்ட் எடு.",
   },
   {
     code: "te-IN",
@@ -98,6 +145,16 @@ export const SUPPORTED_LANGUAGES: LanguageConfig[] = [
       "ఈ భాగం నువ్వు సరిగ్గా చెప్పలేదు కాబట్టి నాకు అస్సలు అర్థం కాలేదు.",
     fallbackWrongAnswer:
       "నువ్వు ముందు చెప్పింది రాసుకున్నాను, కానీ ఇందులో కొంచెం కన్ఫ్యూజన్ ఉంది.",
+    misconceptionBadge: "ఆగు, ఇది దీనికి రివర్స్ కదా?",
+    misconceptionButWhy: "కానీ ఎందుకు? నేను చెప్పిన దాంట్లో తప్పు ఏంటో కొంచెం చెప్పు.",
+    misconceptionCaughtLabel: "నా తప్పును పట్టుకున్నావు",
+    misconceptionFellLabel: "నా మాటను నమ్మేశావు",
+    misconceptionCaughtReaction:
+      "సూపర్ క్యాచ్! దాన్ని కొట్టేసి నువ్వు చెప్పింది రాసుకున్నాను. ఇంకేం చెప్పాలో చెప్పు!",
+    misconceptionFellReaction:
+      "భలే, అంటే నేనే కరెక్ట్ అన్నమాట! ఎగ్జామ్ కోసం రాసేసుకుంటాను. ఇంకేం నేర్చుకోవాలి?",
+    misconceptionUnclearMoveOn:
+      "హ్మ్, కారణం ఇంకా క్లియర్ కాలేదు — పర్లేదు ముందుకు వెళ్దాం! మిగతాది చెప్పు లేదా 5-Q టెస్ట్ పెట్టు.",
   },
 ];
 

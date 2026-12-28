@@ -4,6 +4,17 @@ export const LanguageCodeSchema = z.enum(["en-IN", "kn-IN", "hi-IN", "ta-IN", "t
 
 export const PointStatusSchema = z.enum(["covered", "wrong", "missing"]);
 
+export const MisconceptionVerdictSchema = z.enum(["corrected", "accepted", "unclear"]);
+
+export const MisconceptionSchema = z.object({
+  id: z.string().trim().min(1).max(64),
+  statement: z.string().trim().min(8).max(400),
+  correctIdea: z.string().trim().min(8).max(400),
+  linkedPointId: z.string().trim().min(1).max(32),
+  localizedStatements: z.partialRecord(LanguageCodeSchema, z.string().min(1)).optional(),
+  localizedCorrectIdeas: z.partialRecord(LanguageCodeSchema, z.string().min(1)).optional(),
+});
+
 export const KeyPointSchema = z.object({
   id: z.string().trim().min(1).max(32),
   label: z.string().trim().min(2).max(100),
@@ -24,6 +35,7 @@ export const TopicSchema = z
     keyPoints: z.array(KeyPointSchema).length(8),
     questions: z.array(QuestionSchema).length(5),
     keyterms: z.array(z.string().trim().min(1).max(64)).max(50).default([]),
+    misconception: MisconceptionSchema.optional(),
     isCustom: z.boolean().optional(),
     createdAt: z.string().optional(),
   })
@@ -60,6 +72,14 @@ export const TopicSchema = z
           });
         }
       }
+    }
+
+    if (topic.misconception && !pointIds.has(topic.misconception.linkedPointId)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Misconception ${topic.misconception.id} references unknown key point id: ${topic.misconception.linkedPointId}`,
+        path: ["misconception", "linkedPointId"],
+      });
     }
   });
 
@@ -134,4 +154,16 @@ export const GeneratedTopicDraftSchema = z.object({
 export const TtsRequestSchema = z.object({
   text: z.string().trim().min(1).max(2500),
   language_code: LanguageCodeSchema.default("en-IN"),
+});
+
+export const MisconceptionJudgeRequestSchema = z.object({
+  statement: z.string().trim().min(4).max(500),
+  correctIdea: z.string().trim().min(4).max(500),
+  reply: z.string().max(3000),
+  language: LanguageCodeSchema.default("en-IN"),
+});
+
+export const ModelMisconceptionResponseSchema = z.object({
+  verdict: MisconceptionVerdictSchema,
+  quote: z.string().default(""),
 });

@@ -1,4 +1,4 @@
-import type { Topic } from "./types";
+import type { LanguageCode, Misconception, Topic } from "./types";
 
 export const BUILT_IN_TOPICS: Topic[] = [
   {
@@ -102,6 +102,34 @@ export const BUILT_IN_TOPICS: Topic[] = [
       "hyperparameters",
       "memorization",
     ],
+    misconception: {
+      id: "mis-overfitting",
+      linkedPointId: "kp5",
+      statement:
+        "Wait, I think it's the opposite — doesn't overfitting mean the model has high bias and low variance, because it's biased toward the training data? Right?",
+      correctIdea:
+        "Overfitting means low bias and high variance: the model fits the training data too closely, so its predictions swing wildly on new data.",
+      localizedStatements: {
+        "kn-IN":
+          "ತಡಿ, ಇದು ಉಲ್ಟಾ ಅಲ್ಲವಾ — overfitting ಅಂದ್ರೆ modelಗೆ high bias ಮತ್ತೆ low variance ಇರುತ್ತೆ, ಯಾಕಂದ್ರೆ ಅದು training data ಕಡೆ biased ಆಗಿರುತ್ತೆ. ಹೌದಲ್ವಾ?",
+        "hi-IN":
+          "रुको, मुझे लगता है उल्टा है — overfitting का मतलब high bias और low variance होता है, क्योंकि model training data की तरफ biased होता है। सही है ना?",
+        "ta-IN":
+          "இரு, இது தலைகீழா இல்லையா — overfitting என்றால் modelக்கு high bias மற்றும் low variance இருக்கும், ஏன்னா அது training data பக்கமே சாயும். சரிதானே?",
+        "te-IN":
+          "ఆగు, ఇది రివర్స్ కదా — overfitting అంటే modelకి high bias, low variance ఉంటుంది, ఎందుకంటే అది training data వైపే biased అవుతుంది. కరెక్టే కదా?",
+      },
+      localizedCorrectIdeas: {
+        "kn-IN":
+          "Overfitting ಅಂದ್ರೆ low bias ಮತ್ತೆ high variance: model training dataಗೆ ತುಂಬಾ close ಆಗಿ fit ಆಗುತ್ತೆ, ಅದಕ್ಕೆ ಹೊಸ data ಮೇಲೆ predictions ತುಂಬಾ ಬದಲಾಗುತ್ತವೆ.",
+        "hi-IN":
+          "Overfitting का मतलब low bias और high variance है: model training data को बहुत ज़्यादा रट लेता है, इसलिए नए data पर predictions बहुत बदलते हैं।",
+        "ta-IN":
+          "Overfitting என்பது low bias மற்றும் high variance: model training dataவை மிக நெருக்கமாகப் பொருத்துவதால், புதிய dataவில் முடிவுகள் பெரிதும் மாறும்.",
+        "te-IN":
+          "Overfitting అంటే low bias, high variance: model training dataకు మరీ దగ్గరగా fit అవుతుంది, అందుకే కొత్త dataపై predictions భారీగా మారతాయి.",
+      },
+    },
   },
   {
     id: "database-normalization",
@@ -204,6 +232,34 @@ export const BUILT_IN_TOPICS: Topic[] = [
       "redundancy",
       "SQL join",
     ],
+    misconception: {
+      id: "mis-normalization",
+      linkedPointId: "kp8",
+      statement:
+        "Wait, I think it's the opposite — doesn't normalizing a database into more tables always make read queries faster because each table is smaller? Right?",
+      correctIdea:
+        "Heavy normalization often slows down read queries because pulling related data requires more joins, which is why systems sometimes denormalize for read speed.",
+      localizedStatements: {
+        "kn-IN":
+          "ತಡಿ, ಇದು ಉಲ್ಟಾ ಅಲ್ಲವಾ — databaseಅನ್ನು ಹೆಚ್ಚು tablesಆಗಿ normalize ಮಾಡಿದ್ರೆ, ಪ್ರತೀ table ಚಿಕ್ಕದಾಗುತ್ತೆ, ಅದಕ್ಕೆ read queries ಯಾವಾಗಲೂ fast ಆಗುತ್ತವೆ. ಹೌದಲ್ವಾ?",
+        "hi-IN":
+          "रुको, मुझे लगता है उल्टा है — database को ज़्यादा tables में normalize करने से हर table छोटी हो जाती है, इसलिए read queries हमेशा तेज़ चलती हैं। सही है ना?",
+        "ta-IN":
+          "இரு, இது தலைகீழா இல்லையா — databaseஐ அதிக tablesஆக normalize பண்ணா, ஒவ்வொரு tableம் சின்னதாகும், அதனால read queries எப்பவும் வேகமா இருக்கும். சரிதானே?",
+        "te-IN":
+          "ఆగు, ఇది రివర్స్ కదా — databaseను ఎక్కువ tablesగా normalize చేస్తే ప్రతీ table చిన్నదవుతుంది, కాబట్టి read queries ఎప్పుడూ fastగా నడుస్తాయి. కరెక్టే కదా?",
+      },
+      localizedCorrectIdeas: {
+        "kn-IN":
+          "ತುಂಬಾ normalization ಮಾಡಿದ್ರೆ related data ತೆಗೆಯಲು ಹೆಚ್ಚು joins ಬೇಕಾಗುತ್ತೆ, ಅದರಿಂದ reads ನಿಧಾನವಾಗಬಹುದು; ಅದಕ್ಕಾಗಿ ಕೆಲವೊಮ್ಮೆ denormalize ಮಾಡ್ತಾರೆ.",
+        "hi-IN":
+          "ज़्यादा normalization से related data लाने में ज़्यादा joins लगते हैं और reads धीमे हो सकते हैं, इसलिए speed के लिए कभी-कभी denormalize किया जाता है।",
+        "ta-IN":
+          "அதிக normalization செய்தால் தொடர்புடைய dataவை எடுக்க அதிக joins தேவைப்படும், அதனால் reads மெதுவாகும்; வேகத்திற்காக சில நேரம் denormalize செய்வார்கள்.",
+        "te-IN":
+          "ఎక్కువ normalization వల్ల related data తీసుకురావడానికి ఎక్కువ joins పడతాయి, దాంతో reads నెమ్మదిస్తాయి; అందుకే కొన్నిసార్లు denormalize చేస్తారు.",
+      },
+    },
   },
   {
     id: "stack-vs-queue",
@@ -306,6 +362,34 @@ export const BUILT_IN_TOPICS: Topic[] = [
       "overflow",
       "underflow",
     ],
+    misconception: {
+      id: "mis-stack-queue",
+      linkedPointId: "kp1",
+      statement:
+        "Wait, I think it's the opposite — doesn't a stack follow First-In, First-Out, removing the oldest item first like people waiting in line? Right?",
+      correctIdea:
+        "A stack is Last-In, First-Out (LIFO): the most recently pushed item is popped first (it's a queue that is First-In, First-Out).",
+      localizedStatements: {
+        "kn-IN":
+          "ತಡಿ, ಇದು ಉಲ್ಟಾ ಅಲ್ಲವಾ — stack ಅಂದ್ರೆ First-In, First-Out ಅಲ್ವಾ? ಲೈನ್‌ನಲ್ಲಿ ನಿಂತಿರೋರ ತರ ಮೊದಲು ಬಂದ item ಮೊದಲು ಹೊರಗೆ ಬರುತ್ತೆ. ಹೌದಲ್ವಾ?",
+        "hi-IN":
+          "रुको, मुझे लगता है उल्टा है — stack First-In, First-Out होता है ना? जैसे line में सबसे पहले आने वाला item सबसे पहले बाहर निकलता है। सही है ना?",
+        "ta-IN":
+          "இரு, இது தலைகீழா இல்லையா — stack First-In, First-Out தானே? வரிசையில் நிற்பவர்கள் மாதிரி முதலில் வந்த item முதலில் வெளியே வரும். சரிதானே?",
+        "te-IN":
+          "ఆగు, ఇది రివర్స్ కదా — stack First-In, First-Out కదా? లైన్‌లో నిలబడినట్లు మొదట వచ్చిన item మొదట బయటకు వస్తుంది. కరెక్టే కదా?",
+      },
+      localizedCorrectIdeas: {
+        "kn-IN":
+          "Stack ಅಂದ್ರೆ Last-In, First-Out (LIFO): ಕೊನೆಗೆ push ಮಾಡಿದ item ಮೊದಲು pop ಆಗುತ್ತೆ (queue ಮಾತ್ರ First-In, First-Out).",
+        "hi-IN":
+          "Stack Last-In, First-Out (LIFO) होता है: जो item सबसे बाद में push होता है, वही सबसे पहले pop होता है (First-In, First-Out queue होता है)।",
+        "ta-IN":
+          "Stack என்பது Last-In, First-Out (LIFO): கடைசியாக push செய்த item முதலில் pop ஆகும் (First-In, First-Out என்பது queueதான்).",
+        "te-IN":
+          "Stack అంటే Last-In, First-Out (LIFO): చివరగా push చేసిన item మొదట pop అవుతుంది (First-In, First-Out అయ్యేది queue).",
+      },
+    },
   },
 ];
 
@@ -314,4 +398,18 @@ export function findTopicById(topicId: string, customTopics: Topic[] = []): Topi
     BUILT_IN_TOPICS.find((topic) => topic.id === topicId) ??
     customTopics.find((topic) => topic.id === topicId)
   );
+}
+
+export function getLocalizedMisconceptionStatement(
+  misconception: Misconception,
+  language: LanguageCode,
+): string {
+  return misconception.localizedStatements?.[language] ?? misconception.statement;
+}
+
+export function getLocalizedMisconceptionCorrectIdea(
+  misconception: Misconception,
+  language: LanguageCode,
+): string {
+  return misconception.localizedCorrectIdeas?.[language] ?? misconception.correctIdea;
 }

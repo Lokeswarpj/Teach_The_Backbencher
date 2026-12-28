@@ -2,12 +2,19 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Download, RotateCcw, Share2, X } from "lucide-react";
+import { getLanguageConfig } from "@/lib/languages";
 import {
   drawScorecardToCanvas,
   renderScorecardPng,
   shareOrDownloadScorecard,
 } from "@/lib/scorecardCanvas";
-import type { ExamResult, LanguageCode, Topic } from "@/lib/types";
+import { getLocalizedMisconceptionCorrectIdea } from "@/lib/topics";
+import type {
+  ExamResult,
+  LanguageCode,
+  MisconceptionSessionState,
+  Topic,
+} from "@/lib/types";
 import { VoicePlayButton } from "./VoicePlayButton";
 
 interface ScorecardViewProps {
@@ -16,6 +23,7 @@ interface ScorecardViewProps {
   previousScore: number | null;
   language: LanguageCode;
   muted: boolean;
+  misconceptionState?: MisconceptionSessionState;
   onTeachAgain: () => void;
   onStartFresh: () => void;
   onGoHome: () => void;
@@ -132,6 +140,7 @@ export function ScorecardView({
   previousScore,
   language,
   muted,
+  misconceptionState,
   onTeachAgain,
   onStartFresh,
   onGoHome,
@@ -143,6 +152,14 @@ export function ScorecardView({
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  const langConfig = getLanguageConfig(language);
+  const misconception = !topic.isCustom ? topic.misconception : undefined;
+  const misconceptionVerdict = misconceptionState?.finalVerdict;
+  const showMisconceptionLine = Boolean(
+    misconception &&
+      (misconceptionVerdict === "corrected" || misconceptionVerdict === "accepted"),
+  );
 
   const isTopper = examResult.score === examResult.total;
   const stamp = getStampDetails(examResult.score, examResult.total);
@@ -338,6 +355,36 @@ export function ScorecardView({
               {stamp.label}
             </div>
           </div>
+
+          {/* Misconception challenge recap line */}
+          {showMisconceptionLine && misconception && (
+            <div
+              className={`mt-5 rounded-[8px] border-l-4 px-4 py-3 font-body text-[14px] ${
+                misconceptionVerdict === "corrected"
+                  ? "border-[#1A7F37] bg-[#1A7F37]/[0.08] text-[#14532D]"
+                  : "border-[#E5383B] bg-[#E5383B]/[0.08] text-[#991B1B]"
+              }`}
+            >
+              <p className="flex items-center gap-2 font-extrabold">
+                <span
+                  aria-hidden="true"
+                  className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 font-chalk text-[14px] leading-none ${
+                    misconceptionVerdict === "corrected"
+                      ? "border-[#1A7F37] text-[#1A7F37]"
+                      : "border-[#E5383B] text-[#E5383B]"
+                  }`}
+                >
+                  ?
+                </span>
+                {misconceptionVerdict === "corrected"
+                  ? langConfig.misconceptionCaughtLabel
+                  : langConfig.misconceptionFellLabel}
+              </p>
+              <p className="mt-1 font-semibold text-[#1F2421]">
+                {getLocalizedMisconceptionCorrectIdea(misconception, language)}
+              </p>
+            </div>
+          )}
 
           {/* 5 Exam Answers appearing in handwriting one by one */}
           <div className="mt-6 space-y-6">
