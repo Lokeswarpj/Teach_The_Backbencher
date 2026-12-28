@@ -1,0 +1,421 @@
+@import "tailwindcss";
+
+:root {
+  --board: #17483a;
+  --board-deep: #10352a;
+  --chalk: #f7f5e9;
+  --chalk-muted: rgba(247, 245, 233, 0.8);
+  --notebook: #fffdf4;
+  --paper-ink: #1f2421;
+  --paper-muted: #525952;
+  --ruled-line: rgba(36, 64, 179, 0.14);
+  --margin-line: rgba(229, 56, 59, 0.42);
+  --yellow: #ffd84d;
+  --yellow-hover: #ffe16e;
+  --yellow-edge: #cfa71b;
+  --red: #e5383b;
+  --red-deep: #ba2528;
+  --ink-blue: #2440b3;
+  --ink-blue-deep: #1b318d;
+  --wood-light: #9e6a37;
+  --wood-mid: #7d4e24;
+  --wood-dark: #543316;
+  --font-display: var(--font-gochi), var(--font-noto-hi), var(--font-noto-kn),
+    var(--font-noto-ta), var(--font-noto-te), cursive;
+  --font-body-stack: var(--font-nunito), var(--font-noto-hi), var(--font-noto-kn),
+    var(--font-noto-ta), var(--font-noto-te), system-ui, sans-serif;
+}
+
+/* Optional dimmer late-night cramming mode toggled via header button */
+:root[data-theme="dark"] {
+  --board: #0f3026;
+  --board-deep: #091f18;
+  --notebook: #f6f1de;
+  --wood-light: #7c5128;
+  --wood-mid: #5d3a1a;
+  --wood-dark: #3b240f;
+}
+
+@theme inline {
+  --font-sans: var(--font-body-stack);
+}
+
+html {
+  font-size: 16px;
+}
+
+body {
+  background-color: var(--board);
+  color: var(--chalk);
+  font-family: var(--font-body-stack);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-chalk {
+  font-family: var(--font-display);
+}
+
+.font-body {
+  font-family: var(--font-body-stack);
+}
+
+/* Focus rings visible on both chalkboard and paper */
+:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 2px;
+}
+
+/* Chalkboard with subtle chalk smudges and board texture */
+.chalkboard-surface {
+  position: relative;
+  background-color: var(--board);
+  background-image:
+    radial-gradient(60% 48% at 22% 18%, rgba(247, 245, 233, 0.065) 0%, transparent 72%),
+    radial-gradient(50% 45% at 78% 28%, rgba(247, 245, 233, 0.05) 0%, transparent 70%),
+    radial-gradient(65% 40% at 52% 84%, rgba(0, 0, 0, 0.24) 0%, transparent 75%),
+    repeating-linear-gradient(
+      -8deg,
+      rgba(247, 245, 233, 0.014) 0px,
+      rgba(247, 245, 233, 0.014) 2px,
+      transparent 2px,
+      transparent 11px
+    );
+}
+
+/* Wooden chalk ledge / desk trim */
+.wood-ledge {
+  background: linear-gradient(
+    180deg,
+    var(--wood-light) 0%,
+    var(--wood-mid) 52%,
+    var(--wood-dark) 100%
+  );
+  border-top: 2px solid rgba(255, 232, 198, 0.25);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+}
+
+/* Ruled Indian college notebook page */
+.notebook-paper {
+  position: relative;
+  background-color: var(--notebook);
+  color: var(--paper-ink);
+  background-image: repeating-linear-gradient(
+    180deg,
+    transparent 0px,
+    transparent 29px,
+    var(--ruled-line) 29px,
+    var(--ruled-line) 30px
+  );
+  box-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.08),
+    0 14px 32px rgba(0, 0, 0, 0.22);
+}
+
+.notebook-paper-margin::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 34px;
+  width: 2px;
+  background-color: var(--margin-line);
+  pointer-events: none;
+}
+
+@media (min-width: 640px) {
+  .notebook-paper-margin::before {
+    left: 52px;
+  }
+}
+
+/* Crumpled chit crease overlay */
+.chit-paper {
+  position: relative;
+  background-color: var(--notebook);
+  color: var(--paper-ink);
+  background-image:
+    linear-gradient(132deg, rgba(0, 0, 0, 0.035) 0%, transparent 46%, rgba(0, 0, 0, 0.04) 50%, transparent 55%),
+    linear-gradient(42deg, transparent 42%, rgba(0, 0, 0, 0.03) 48%, transparent 54%),
+    radial-gradient(circle at 82% 16%, rgba(255, 216, 77, 0.12) 0%, transparent 38%);
+  box-shadow:
+    0 3px 0 rgba(0, 0, 0, 0.08),
+    0 14px 28px rgba(0, 0, 0, 0.26);
+}
+
+/* Yellow sticky-note CTA button */
+.sticky-note {
+  position: relative;
+  background-color: var(--yellow);
+  color: #1f2421;
+  border-bottom: 4px solid var(--yellow-edge);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.28);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease,
+    box-shadow 180ms ease;
+}
+
+.sticky-note:hover {
+  background-color: var(--yellow-hover);
+  transform: rotate(0deg) translateY(-3px) scale(1.02);
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.34);
+}
+
+.sticky-note:active {
+  transform: rotate(0deg) translateY(0px) scale(0.99);
+}
+
+/* Tape strip centered on top of sticky note */
+.tape-strip::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  width: 58px;
+  height: 18px;
+  transform: translateX(-50%) rotate(-3deg);
+  background: rgba(247, 245, 233, 0.62);
+  border: 1px solid rgba(31, 36, 33, 0.08);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+/* Spiral binding rings for topic notebooks */
+.spiral-rings {
+  background-image: repeating-linear-gradient(
+    180deg,
+    transparent 0px,
+    transparent 14px,
+    rgba(247, 245, 233, 0.85) 14px,
+    rgba(247, 245, 233, 0.85) 19px,
+    transparent 19px,
+    transparent 30px
+  );
+}
+
+/* Tilted topic notebook card that lifts cleanly when hovered or tapped */
+.topic-notebook {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+}
+
+.topic-notebook:hover,
+.topic-notebook:focus-visible {
+  transform: rotate(0deg) translateY(-10px) scale(1.02);
+  box-shadow: 0 20px 38px rgba(0, 0, 0, 0.38);
+  z-index: 10;
+}
+
+.topic-notebook:active {
+  transform: rotate(0deg) translateY(-5px) scale(1);
+}
+
+/* === CSS & SVG Animations === */
+
+@keyframes chalk-write {
+  0% {
+    clip-path: inset(-15% 100% -15% 0);
+    opacity: 0.2;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    clip-path: inset(-15% -4% -15% 0);
+    opacity: 1;
+  }
+}
+
+.animate-chalk-1 {
+  animation: chalk-write 1.05s cubic-bezier(0.25, 0.6, 0.3, 1) 0.12s both;
+}
+
+.animate-chalk-2 {
+  animation: chalk-write 1.25s cubic-bezier(0.25, 0.6, 0.3, 1) 0.95s both;
+}
+
+@keyframes chalk-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-chalk-fade {
+  animation: chalk-fade-up 0.55s ease 1.75s both;
+}
+
+@keyframes chit-fly-unfold {
+  0% {
+    opacity: 0;
+    transform: translate(110px, -60px) rotate(26deg) scale(0.35, 0.22);
+    border-radius: 42% 58% 48% 52% / 45% 42% 58% 55%;
+  }
+  42% {
+    opacity: 1;
+    transform: translate(-10px, 8px) rotate(-6deg) scale(0.84, 0.78);
+    border-radius: 26% 18% 22% 16%;
+  }
+  72% {
+    transform: translate(3px, -2px) rotate(1.5deg) scale(1.03, 0.98);
+    border-radius: 10px;
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(-0.8deg) scale(1, 1);
+    border-radius: 8px;
+  }
+}
+
+.animate-chit-unfold {
+  animation: chit-fly-unfold 0.78s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes pen-draw {
+  from {
+    stroke-dashoffset: var(--dash-len, 120);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-pen-draw {
+  stroke-dasharray: var(--dash-len, 120);
+  stroke-dashoffset: var(--dash-len, 120);
+  animation: pen-draw 0.52s cubic-bezier(0.33, 1, 0.68, 1) forwards;
+}
+
+@keyframes handwriting-reveal {
+  0% {
+    opacity: 0;
+    clip-path: inset(0 100% 0 0);
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+.animate-handwriting {
+  animation: handwriting-reveal 0.62s cubic-bezier(0.25, 0.6, 0.3, 1) both;
+}
+
+@keyframes stamp-slam {
+  0% {
+    opacity: 0;
+    transform: scale(2.5) rotate(-22deg);
+  }
+  58% {
+    opacity: 1;
+    transform: scale(0.92) rotate(-9deg);
+  }
+  78% {
+    transform: scale(1.05) rotate(-11deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-10deg);
+  }
+}
+
+.animate-stamp-slam {
+  animation: stamp-slam 0.42s cubic-bezier(0.18, 0.9, 0.32, 1.2) both;
+}
+
+@keyframes record-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(229, 56, 59, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 14px rgba(229, 56, 59, 0);
+  }
+}
+
+.animate-record-pulse {
+  animation: record-pulse 1.3s ease-in-out infinite;
+}
+
+@keyframes confetti-fall {
+  0% {
+    opacity: 1;
+    transform: translateY(-20vh) translateX(0) rotate(0deg);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(105vh) translateX(var(--drift, 40px)) rotate(680deg);
+  }
+}
+
+.animate-confetti {
+  animation: confetti-fall var(--dur, 2.8s) linear var(--delay, 0s) both;
+}
+
+@keyframes float-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+.animate-float-bob {
+  animation: float-bob 2s ease-in-out infinite;
+}
+
+@keyframes wave-bar {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.animate-wave-1 {
+  animation: wave-bar 0.9s ease-in-out infinite;
+}
+
+.animate-wave-2 {
+  animation: wave-bar 0.9s ease-in-out 0.25s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate-chalk-1,
+  .animate-chalk-2,
+  .animate-chalk-fade,
+  .animate-chit-unfold,
+  .animate-handwriting,
+  .animate-stamp-slam {
+    opacity: 1 !important;
+    clip-path: none !important;
+  }
+
+  .animate-pen-draw {
+    stroke-dashoffset: 0 !important;
+  }
+}

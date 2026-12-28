@@ -1,0 +1,269 @@
+import type {
+  CoverageMap,
+  ExamResult,
+  KeyPoint,
+  PointEvaluation,
+  PointStatus,
+  Question,
+  QuestionResult,
+} from "./types";
+
+const MIN_QUOTE_NON_WS_CHARS = 4;
+const MIN_EXPLANATION_NON_WS_CHARS = 8;
+
+/**
+ * Normalizes text for deterministic verbatim quote verification:
+ * - Unicode NFC normalization (consistent combining marks for Indic scripts)
+ * - Lowercases Latin characters (and case-folds safely)
+ * - Collapses any whitespace sequence into a single ASCII space
+ * - Trims leading/trailing whitespace
+ */
+export function normalizeForQuoteMatch(text: string): string {
+  return text.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Strips wrapping quotation marks and trivial leading/trailing punctuation
+ * so minor model quote formatting differences don't reject genuine quotes.
+ */
+function stripWrappingPunctuation(quote: string): string {
+  let cleaned = quote.trim();
+  const wrappers: Array<[string, string]> = [
+    ['"', '"'],
+    ["'", "'"],
+    ["“", "”"],
+    ["‘", "’"],
+    ["`", "`"],
+  ];
+
+  let changed = true;
+  while (changed && cleaned.length >= 2) {
+    changed = false;
+    for (const [open, close] of wrappers) {
+      if (cleaned.startsWith(open) && cleaned.endsWith(close)) {
+        cleaned = cleaned.slice(open.length, cleaned.length - close.length).trim();
+        changed = true;
+      }
+    }
+  }
+
+  return cleaned.replace(/^[.,!?;:…]+|[.,!?;:…]+$/g, "").trim();
+}
+
+/**
+ * Code-level anti-hallucination guard:
+ * Returns true ONLY if the cleaned, normalized quote is a literal contiguous
+ * substring of the normalized student explanation and is at least 4 non-space chars.
+ */
+export function verifyQuoteInExplanation(quote: string, explanation: string): boolean {
+  if (!quote || !explanation) return false;
+  const cleanedQuote = stripWrappingPunctuation(quote);
+  const nonWsCount = cleanedQuote.replace(/\s+/g, "").length;
+  if (nonWsCount < MIN_QUOTE_NON_WS_CHARS) {
+    return false;
+  }
+
+  const normalizedQuote = normalizeForQuoteMatch(cleanedQuote);
+  const normalizedExplanation = normalizeForQuoteMatch(explanation);
+
+  if (!normalizedQuote || !normalizedExplanation) return false;
+  return normalizedExplanation.includes(normalizedQuote);
+}
+
+/**
+ * Returns true for empty, whitespace-only, or ultra-short inputs that cannot
+ * meaningfully teach any key point. Short-circuits LLM calls to save credits
+ * and guarantee a score of 0.
+ */
+export function isTrivialOrEmptyExplanation(explanation: string): boolean {
+  if (typeof explanation !== "string") return true;
+  const compact = explanation.replace(/[\s.,!?;:'"`~_\-()[\]{}]+/g, "");
+  return compact.length < MIN_EXPLANATION_NON_WS_CHARS;
+}
+
+export interface RawEvaluationInput {
+  pointId: string;
+  status: PointStatus;
+  quote?: string;
+  reason?: string;
+}
+
+/**
+ * Validates every key point's model evaluation against the literal student text:
+ * - Guarantees all topic keyPoints appear in the output (defaults omitted ones to "missing").
+ * - Downgrades any "covered" mark whose quote is missing or not verbatim in explanation.
+ * - Downgrades any "wrong" mark whose quote is missing or not verbatim in explanation
+ *   (so hallucinated quotes can't revoke valid prior credit).
+ */
+export function enforceQuotesOnTurn(
+  rawEvaluations: RawEvaluationInput[],
+  explanation: string,
+  keyPoints: KeyPoint[],
+): PointEvaluation[] {
+  const byId = new Map<string, RawEvaluationInput>();
+  for (const item of rawEvaluations) {
+    if (!byId.has(item.pointId)) {
+      byId.set(item.pointId, item);
+    }
+  }
+
+  return keyPoints.map((kp): PointEvaluation => {
+    const raw = byId.get(kp.id);
+    if (!raw) {
+      return {
+        pointId: kp.id,
+        status: "missing",
+        quote: "",
+        reason: "Not evaluated in this explanation.",
+      };
+    }
+
+    const rawQuote = (raw.quote ?? "").trim();
+    const rawReason = (raw.reason ?? "").trim();
+
+    if (raw.status === "missing") {
+      return {
+        pointId: kp.id,
+        status: "missing",
+        quote: "",
+        reason: rawReason || "Not explained yet.",
+      };
+    }
+
+    const quoteValid = verifyQuoteInExplanation(rawQuote, explanation);
+    if (!quoteValid) {
+      return {
+        pointId: kp.id,
+        status: "missing",
+        quote: "",
+        reason:
+          raw.status === "covered"
+            ? "Rejected: cited quote did not appear verbatim in your explanation."
+            : "Ignored: could not verify the cited quote in your explanation.",
+        quoteRejected: true,
+      };
+    }
+
+    return {
+      pointId: kp.id,
+      status: raw.status,
+      quote: stripWrappingPunctuation(rawQuote),
+      reason:
+        rawReason ||
+        (raw.status === "covered"
+          ? "Clearly explained in your own words."
+          : "Contains a misconception on this point."),
+    };
+  });
+}
+
+/**
+ * Merges a single turn's verified evaluations into the cumulative coverage map:
+ * - Current "covered" -> "covered" (updates quote, reason, turnNumber)
+ * - Current "wrong"   -> "wrong" (removes credit even if previously "covered")
+ * - Current "missing" -> preserves previous "covered" or "wrong", else "missing"
+ */
+export function mergeCoverage(
+  previousCoverage: CoverageMap,
+  turnEvaluations: PointEvaluation[],
+  turnNumber: number,
+): CoverageMap {
+  const merged: CoverageMap = { ...previousCoverage };
+
+  for (const ev of turnEvaluations) {
+    const prev = previousCoverage[ev.pointId];
+    if (ev.status === "covered") {
+      merged[ev.pointId] = {
+        status: "covered",
+        quote: ev.quote,
+        reason: ev.reason,
+        turnNumber,
+      };
+    } else if (ev.status === "wrong") {
+      merged[ev.pointId] = {
+        status: "wrong",
+        quote: ev.quote,
+        reason: ev.reason,
+        turnNumber,
+      };
+    } else if (!prev) {
+      merged[ev.pointId] = {
+        status: "missing",
+        quote: "",
+        reason: ev.reason || "Not explained yet.",
+        turnNumber,
+      };
+    }
+    // If ev.status === "missing" and prev exists, keep prev intact (carry over).
+  }
+
+  return merged;
+}
+
+export function countCoverage(
+  keyPoints: KeyPoint[],
+  coverage: CoverageMap,
+): { coveredCount: number; wrongCount: number; missingCount: number } {
+  let coveredCount = 0;
+  let wrongCount = 0;
+  let missingCount = 0;
+
+  for (const kp of keyPoints) {
+    const status = coverage[kp.id]?.status ?? "missing";
+    if (status === "covered") coveredCount += 1;
+    else if (status === "wrong") wrongCount += 1;
+    else missingCount += 1;
+  }
+
+  return { coveredCount, wrongCount, missingCount };
+}
+
+/**
+ * Deterministic exam scorer. The LLM never sees the questions during grading
+ * and never calculates the score.
+ * A question is correct iff ALL of its requiredPointIds are marked "covered".
+ */
+export function scoreExam(
+  questions: Question[],
+  coverage: CoverageMap,
+  takenAt: string = new Date().toISOString(),
+): ExamResult {
+  const results: QuestionResult[] = questions.map((q) => {
+    const coveredPointIds: string[] = [];
+    const missingPointIds: string[] = [];
+    const wrongPointIds: string[] = [];
+
+    for (const pointId of q.requiredPointIds) {
+      const status = coverage[pointId]?.status ?? "missing";
+      if (status === "covered") {
+        coveredPointIds.push(pointId);
+      } else if (status === "wrong") {
+        wrongPointIds.push(pointId);
+      } else {
+        missingPointIds.push(pointId);
+      }
+    }
+
+    const isCorrect =
+      q.requiredPointIds.length > 0 && coveredPointIds.length === q.requiredPointIds.length;
+
+    return {
+      questionId: q.id,
+      prompt: q.prompt,
+      requiredPointIds: [...q.requiredPointIds],
+      coveredPointIds,
+      missingPointIds,
+      wrongPointIds,
+      isCorrect,
+    };
+  });
+
+  const score = results.filter((r) => r.isCorrect).length;
+
+  return {
+    score,
+    total: questions.length,
+    questions: results,
+    takenAt,
+  };
+}
