@@ -167,3 +167,9 @@ export const ModelMisconceptionResponseSchema = z.object({
   verdict: MisconceptionVerdictSchema,
   quote: z.string().default(""),
 });
+
+export const TranslateRequestSchema = z.object({
+  texts: z.array(z.string().trim().min(1).max(1000)).min(1).max(30),
+  target_language_code: LanguageCodeSchema,
+  source_language_code: z.union([LanguageCodeSchema, z.literal("auto")]).default("en-IN"),
+});

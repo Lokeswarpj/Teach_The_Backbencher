@@ -8,7 +8,9 @@
 ![Sarvam-105B](https://img.shields.io/badge/Sarvam--105B-Reasoning-17483A?style=flat-square)
 ![Saaras v4](https://img.shields.io/badge/Saaras_v4-Code--Mix_STT-2440B3?style=flat-square)
 ![Bulbul v3](https://img.shields.io/badge/Bulbul_v3-5--Lang_TTS-E5383B?style=flat-square)
-![Unit Tests](https://img.shields.io/badge/Tests-53%2F53_passing-1A7F37?style=flat-square)
+![Mayura v1](https://img.shields.io/badge/Mayura_v1-Translate-FF9F1C?style=flat-square)
+![Document AI](https://img.shields.io/badge/Document_AI-PDF_%26_Photo_OCR-5E5CE6?style=flat-square)
+![Unit Tests](https://img.shields.io/badge/Tests-58%2F58_passing-1A7F37?style=flat-square)
 ![Coverage Eval](https://img.shields.io/badge/Coverage_Eval-14%2F15_exact-FFD84D?style=flat-square&labelColor=1F2421)
 ![Misconception Eval](https://img.shields.io/badge/Misconception_Eval-5%2F5_exact-1A7F37?style=flat-square)
 
@@ -66,6 +68,10 @@ flowchart LR
   N --> L
   S --> STT["saaras:v4<br/>/speech-to-text (codemix)"]
   T --> TTS["bulbul:v3<br/>/text-to-speech (WAV)"]
+  B --> TR["POST /api/translate"]
+  B --> EX["POST /api/extract-notes"]
+  TR --> MAY["mayura:v1<br/>/translate"]
+  EX --> DOC["Document AI<br/>/doc-ai/v1/job/parse"]
 ```
 
 | Capability | Sarvam Product & Endpoint | Server Route | Notes |
@@ -73,6 +79,8 @@ flowchart LR
 | Concept coverage, doubts, misconception judging, exam answers, custom study maps | **`sarvam-105b`** (`POST /v2/chat/completions`) | `/api/evaluate`, `/api/misconception`, `/api/exam`, `/api/topic` | `reasoning_effort: "low"`, `temperature: 1.0`, Zod-validated JSON with 1 retry on `422` |
 | Speech to text | **`saaras:v4`** (`POST /speech-to-text`) | `/api/stt` | `mode: "codemix"`, up to 30s clips (WebM/MP4/OGG/WAV), topic `keyterms` |
 | Text to speech | **`bulbul:v3`** (`POST /text-to-speech`) | `/api/tts` | `speaker: "shubh"`, 22050 Hz WAV, cached on client, global mute toggle |
+| Exam & feedback translation | **`mayura:v1`** (`POST /translate`) | `/api/translate` | `mode: "modern-colloquial"`, batched + cached with `Show English` toggle |
+| PDF & photo notes extraction | **Document AI** (`POST /doc-ai/v1/job/parse`) | `/api/extract-notes` | Async parse + poll + reading-order extraction (PDF/PNG/JPG/WebP, max 10 MB) |
 | Framework & validation | Next.js 16 (App Router), TypeScript, Tailwind CSS 4, Zod | — | No login or database; session state lives in `localStorage` |
 
 > **Real-World Engineering Discovery (`sarvam-105b`):**  
@@ -103,7 +111,8 @@ The LLM never sees the exam questions during grading and never calculates the sc
 | **Bulbul v3 audio + classroom SFX** | Tap to play classmate doubts and exam answers, plus Web Audio paper rustle, stamp thud, and 5/5 topper chime (all muted cleanly via header toggle) |
 | **5 Indian languages** | English (`en-IN`), Kannada (`kn-IN`), Hindi (`hi-IN`), Tamil (`ta-IN`), Telugu (`te-IN`) for doubts, misconceptions, answers, scorecard recaps, and Bulbul voice |
 | **Class Register sidebar** | `localStorage`-backed session history (reopen/delete), topic progress (`2/5 → 4/5`), and an auto-updating revision list that clears points once covered |
-| **Bring your own notes** | Paste 50–5,000 characters to draft 8 key points and 5 mapped questions. Notes are strictly delimited as data (not instructions); edit & approve before teaching (skips misconception challenge) |
+| **Bring your own notes (PDF / Photo / Text)** | Upload a PDF, PNG, JPG, or WebP (extracted via **Sarvam Document AI**) or paste 50–5,000 characters to draft 8 key points and 5 mapped questions. Notes are strictly delimited as data (not instructions); edit & approve before teaching |
+| **Localized exam sheet (`mayura:v1`)** | Translates exam questions and missing/wrong feedback into Kannada, Hindi, Tamil, or Telugu using modern-colloquial mode, with a one-tap **Show English** toggle |
 | **Shareable PNG scorecard** | Privacy-by-design 1200×630 canvas card containing *only* topic, score, stamp, and date — never notes or transcript. Uses Web Share API on phones with PNG download fallback |
 
 ---
@@ -151,6 +160,8 @@ The LLM never sees the exam questions during grading and never calculates the sc
 - **`sarvam-105b` Evaluate (`/api/evaluate`):** `200 OK` on `en-IN` (`2/8`) and `kn-IN` (`2/8`, natural Kanglish/Kannada doubt targeting missing concepts).
 - **`sarvam-105b` Exam (`/api/exam`):** `200 OK`, deterministic `1/5` score with in-character answers constrained to taught quotes.
 - **`sarvam-105b` Own Notes (`/api/topic`):** `200 OK`, generated `"Binary Search and Linear Search"` with 8 key points and 5 mapped questions validated by `TopicSchema`.
+- **`mayura:v1` Translate (`/api/translate`):** `200 OK`, translated English exam prompt & gap label into natural colloquial Kannada (`"Model overfit ಆದಾಗ ಒಳಗೆ ಏನು ಆಗುತ್ತೆ, ಮತ್ತು ಅದನ್ನ ಹೇಗೆ spot ಮಾಡೋದು?"`).
+- **Document AI (`/api/extract-notes`):** `200 OK`, parsed a PDF via `/doc-ai/v1/job/parse` → polled status → extracted `"Binary search runs in O log n time."` (`pageCount: 1`).
 - **Vercel Production (`teach-the-backbencher.vercel.app`):** `GET /` (`200 OK`) and `POST /api/tts` (`200 OK`, `audio/wav`, 41 KB).
 
 ---
@@ -179,7 +190,7 @@ The LLM never sees the exam questions during grading and never calculates the sc
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Starts Next.js development server on port 3000 |
-| `npm test` | Runs Vitest suite (**53 / 53 passing**: scoring, quote guards, misconception, gibberish, schemas, storage) |
+| `npm test` | Runs Vitest suite (**58 / 58 passing**: scoring, quote guards, misconception, gibberish, Doc AI parser, schemas, storage) |
 | `npm run lint` | Runs ESLint (**0 errors, 0 warnings**) |
 | `npm run build` | Builds production bundle and runs TypeScript checks |
 | `npm run eval:live` | Runs both live `sarvam-105b` suites (15 coverage + 5 misconception cases) |
@@ -196,9 +207,11 @@ The LLM never sees the exam questions during grading and never calculates the sc
 │   │   ├── api/
 │   │   │   ├── evaluate/route.ts      # Blind coverage check + quote guard + zero-leak doubt
 │   │   │   ├── exam/route.ts          # Deterministic score + Backbencher exam answers
+│   │   │   ├── extract-notes/route.ts # Sarvam Document AI PDF/photo notes extractor
 │   │   │   ├── misconception/route.ts # Judges "Wait, I think it's the opposite?" replies
 │   │   │   ├── stt/route.ts           # saaras:v4 codemix speech-to-text proxy
 │   │   │   ├── topic/route.ts         # Notes -> 8 key points + 5 mapped questions
+│   │   │   ├── translate/route.ts     # mayura:v1 modern-colloquial translation proxy
 │   │   │   └── tts/route.ts           # bulbul:v3 text-to-speech WAV proxy
 │   │   ├── globals.css                # Last Bench Chaos surfaces, fonts & CSS animations
 │   │   ├── layout.tsx                 # Gochi Hand, Nunito & 4 Noto Indic font loaders
@@ -214,7 +227,8 @@ The LLM never sees the exam questions during grading and never calculates the sc
 │   │   ├── TeachView.tsx              # Flying chits, red ? challenge, mic & ruled page
 │   │   └── VoicePlayButton.tsx        # Cached tap-to-play Bulbul v3 audio control
 │   └── lib/
-│       ├── __tests__/                 # 4 Vitest suites (53 tests) & 15 eval samples
+│       ├── __tests__/                 # 5 Vitest suites (58 tests) & 15 eval samples
+│       ├── docAi.ts                   # Pure reading-order parser for Document AI results
 │       ├── languages.ts               # en-IN, kn-IN, hi-IN, ta-IN, te-IN configs
 │       ├── prompts.ts                 # Shared coverage & misconception prompts
 │       ├── sarvam.ts                  # Server-only Sarvam API client & retry handling

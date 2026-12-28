@@ -303,6 +303,7 @@ export function AppShell() {
 
         {view === "notes" && (
           <NotesTopicBuilder
+            language={state.preferences.language}
             onBack={() => setView("home")}
             onApproveTopic={handleApproveCustomTopic}
           />

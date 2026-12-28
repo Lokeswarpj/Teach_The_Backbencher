@@ -4,6 +4,8 @@ export const SARVAM_BASE_URL = "https://api.sarvam.ai";
 export const SARVAM_CHAT_ENDPOINT = `${SARVAM_BASE_URL}/v2/chat/completions`;
 export const SARVAM_STT_ENDPOINT = `${SARVAM_BASE_URL}/speech-to-text`;
 export const SARVAM_TTS_ENDPOINT = `${SARVAM_BASE_URL}/text-to-speech`;
+export const SARVAM_TRANSLATE_ENDPOINT = `${SARVAM_BASE_URL}/translate`;
+export const SARVAM_DOC_AI_BASE = `${SARVAM_BASE_URL}/doc-ai/v1`;
 
 export class SarvamApiError extends Error {
   status: number;

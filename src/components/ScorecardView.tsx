@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Download, RotateCcw, Share2, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowRight, Download, Languages, RotateCcw, Share2, X } from "lucide-react";
 import { getLanguageConfig } from "@/lib/languages";
 import {
   drawScorecardToCanvas,
@@ -29,6 +29,8 @@ interface ScorecardViewProps {
   onStartFresh: () => void;
   onGoHome: () => void;
 }
+
+const translationCache = new Map<string, string>();
 
 const CONFETTI_PIECES = Array.from({ length: 28 }, (_, i) => {
   const colors = ["#FFD84D", "#E5383B", "#2440B3", "#F7F5E9", "#4ADE80"];
@@ -152,9 +154,106 @@ export function ScorecardView({
   const [shareOpen, setShareOpen] = useState(false);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [translatedMap, setTranslatedMap] = useState<Record<string, string>>({});
+  const [translating, setTranslating] = useState(false);
+  const [showOriginalEnglish, setShowOriginalEnglish] = useState(false);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const langConfig = getLanguageConfig(language);
+  const keyPointMap = useMemo(
+    () => new Map(topic.keyPoints.map((kp) => [kp.id, kp])),
+    [topic.keyPoints],
+  );
+
+  // Collect strings on the exam sheet that should be localized via Mayura Translate
+  const stringsToTranslate = useMemo(() => {
+    const items = new Set<string>();
+    for (const qRes of examResult.questions) {
+      items.add(qRes.prompt);
+      for (const id of [...qRes.wrongPointIds, ...qRes.missingPointIds]) {
+        const kp = keyPointMap.get(id);
+        if (kp) {
+          items.add(kp.label);
+          items.add(kp.description);
+        }
+      }
+    }
+    return Array.from(items).filter((s) => s.trim().length > 0 && s.length <= 1000);
+  }, [examResult.questions, keyPointMap]);
+
+  useEffect(() => {
+    if (language === "en-IN" || stringsToTranslate.length === 0) {
+      return;
+    }
+
+    let cancelled = false;
+    const initialFromCache: Record<string, string> = {};
+    const missing: string[] = [];
+
+    for (const str of stringsToTranslate) {
+      const cached = translationCache.get(`${language}::${str}`);
+      if (cached) {
+        initialFromCache[str] = cached;
+      } else {
+        missing.push(str);
+      }
+    }
+
+    if (Object.keys(initialFromCache).length > 0) {
+      requestAnimationFrame(() => {
+        if (!cancelled) {
+          setTranslatedMap((prev) => ({ ...prev, ...initialFromCache }));
+        }
+      });
+    }
+
+    if (missing.length === 0) return;
+
+    const timer = setTimeout(async () => {
+      if (cancelled) return;
+      setTranslating(true);
+      try {
+        const res = await fetch("/api/translate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            texts: missing.slice(0, 30),
+            source_language_code: "en-IN",
+            target_language_code: language,
+          }),
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as { translations?: string[] };
+        if (!Array.isArray(data.translations)) return;
+
+        const nextEntries: Record<string, string> = {};
+        missing.slice(0, 30).forEach((orig, idx) => {
+          const translated = data.translations?.[idx];
+          if (translated && translated.trim()) {
+            translationCache.set(`${language}::${orig}`, translated);
+            nextEntries[orig] = translated;
+          }
+        });
+        if (!cancelled && Object.keys(nextEntries).length > 0) {
+          setTranslatedMap((prev) => ({ ...prev, ...nextEntries }));
+        }
+      } catch {
+        // Silently keep English strings if translation fails
+      } finally {
+        if (!cancelled) setTranslating(false);
+      }
+    }, 0);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [language, stringsToTranslate]);
+
+  const tx = (text: string): string => {
+    if (language === "en-IN" || showOriginalEnglish) return text;
+    return translationCache.get(`${language}::${text}`) ?? translatedMap[text] ?? text;
+  };
   const misconception = !topic.isCustom ? topic.misconception : undefined;
   const misconceptionVerdict = misconceptionState?.finalVerdict;
   const showMisconceptionLine = Boolean(
@@ -256,7 +355,6 @@ export function ScorecardView({
     }
   }
 
-  const keyPointMap = new Map(topic.keyPoints.map((kp) => [kp.id, kp]));
   const improved = previousScore !== null && examResult.score > previousScore;
   const dateLabel = new Date(examResult.takenAt).toLocaleDateString("en-IN", {
     day: "numeric",
@@ -307,6 +405,20 @@ export function ScorecardView({
               <p className="mt-1 font-body text-[13px] font-bold text-[#525952]">
                 Date: {dateLabel} · Written by Backbencher (from your teaching only)
               </p>
+              {language !== "en-IN" && (
+                <button
+                  type="button"
+                  onClick={() => setShowOriginalEnglish((prev) => !prev)}
+                  className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#2440B3]/30 bg-[#2440B3]/[0.06] px-3 py-1 font-body text-[12px] font-bold text-[#2440B3] transition-colors hover:bg-[#2440B3]/15"
+                >
+                  <Languages className="h-3.5 w-3.5" strokeWidth={2.2} />
+                  {translating
+                    ? `Translating to ${langConfig.name}…`
+                    : showOriginalEnglish
+                      ? `Show ${langConfig.nativeName} (Mayura)`
+                      : "Show English"}
+                </button>
+              )}
             </div>
 
             {/* Top-right red-pen circled score box */}
@@ -426,7 +538,7 @@ export function ScorecardView({
                         Q{index + 1}.
                       </p>
                       <h2 className="font-body text-[16px] leading-[1.45] font-extrabold text-[#1F2421]">
-                        {qRes.prompt}
+                        {tx(qRes.prompt)}
                       </h2>
                     </div>
 
@@ -468,8 +580,10 @@ export function ScorecardView({
                         if (!kp) return null;
                         return (
                           <p key={id} className="font-body text-[13px] font-semibold text-[#B42318]">
-                            <strong className="font-extrabold">Mixed up — {kp.label}:</strong>{" "}
-                            {kp.description}
+                            <strong className="font-extrabold">
+                              Mixed up — {tx(kp.label)}:
+                            </strong>{" "}
+                            {tx(kp.description)}
                           </p>
                         );
                       })}
@@ -478,8 +592,10 @@ export function ScorecardView({
                         if (!kp) return null;
                         return (
                           <p key={id} className="font-body text-[13px] font-semibold text-[#8A2C12]">
-                            <strong className="font-extrabold">Missing — {kp.label}:</strong>{" "}
-                            {kp.description}
+                            <strong className="font-extrabold">
+                              Missing — {tx(kp.label)}:
+                            </strong>{" "}
+                            {tx(kp.description)}
                           </p>
                         );
                       })}
