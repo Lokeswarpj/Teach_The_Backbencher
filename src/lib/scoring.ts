@@ -83,6 +83,66 @@ export function isTrivialOrEmptyExplanation(explanation: string): boolean {
   return compact.length < MIN_EXPLANATION_NON_WS_CHARS;
 }
 
+/**
+ * Detects obvious keyboard-mashing gibberish (repeated single chars, pure digits/symbols,
+ * or Latin-only strings containing long vowel-less consonant clusters) without ever
+ * flagging Indic scripts (Kannada, Hindi, Tamil, Telugu) or normal English/code-mixed prose.
+ */
+export function isLikelyGibberish(explanation: string): boolean {
+  if (typeof explanation !== "string") return true;
+  const trimmed = explanation.trim();
+  if (!trimmed) return true;
+
+  // Never falsely flag Indic scripts
+  if (/[\u0900-\u0DFF]/.test(trimmed)) {
+    return false;
+  }
+
+  const compact = trimmed.replace(/\s+/g, "");
+  // Pure digits / punctuation / symbols with no letters at all
+  if (!/[a-zA-Z]/.test(compact)) {
+    return true;
+  }
+
+  // Repeated single character (e.g., "aaaaaaaaaa", "xxxxxxxx")
+  const uniqueChars = new Set(compact.toLowerCase());
+  if (compact.length >= 6 && uniqueChars.size <= 2) {
+    return true;
+  }
+
+  // Check Latin tokens for obvious consonant mashing (e.g., "asdfghjkl", "fghjkl dfghjkl")
+  const tokens = trimmed.split(/\s+/).filter((t) => /[a-zA-Z]/.test(t));
+  if (tokens.length === 0) return true;
+
+  const isMashToken = (token: string): boolean => {
+    const letters = token.toLowerCase().replace(/[^a-z]/g, "");
+    if (letters.length < 5) return false;
+    const vowels = (letters.match(/[aeiouy]/g) ?? []).length;
+    if (vowels === 0) return true;
+    // 5+ consecutive consonants inside a short mash word
+    if (/[bcdfghjklmnpqrstvwxz]{5,}/.test(letters)) return true;
+    return false;
+  };
+
+  const mashCount = tokens.filter(isMashToken).length;
+  if (mashCount === tokens.length && tokens.every((t) => t.replace(/[^a-zA-Z]/g, "").length >= 5)) {
+    return true;
+  }
+
+  // Single ultra-long word with low vowel ratio
+  if (tokens.length === 1) {
+    const letters = tokens[0].toLowerCase().replace(/[^a-z]/g, "");
+    if (letters.length >= 10) {
+      const vowels = (letters.match(/[aeiouy]/g) ?? []).length;
+      if (vowels / letters.length < 0.2) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
 export interface RawEvaluationInput {
   pointId: string;
   status: PointStatus;

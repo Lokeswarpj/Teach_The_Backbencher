@@ -13,6 +13,7 @@ import {
 import {
   countCoverage,
   enforceQuotesOnTurn,
+  isLikelyGibberish,
   isTrivialOrEmptyExplanation,
   mergeCoverage,
 } from "@/lib/scoring";
@@ -70,6 +71,26 @@ export async function POST(request: Request) {
     });
   }
 
+  // Short-circuit obvious keyboard mashing before calling Sarvam (saves credits, leaks nothing)
+  if (isLikelyGibberish(explanation)) {
+    const turnEvaluations = keyPoints.map((kp) => ({
+      pointId: kp.id,
+      status: "missing" as const,
+      quote: "",
+      reason: "Could not understand random characters or gibberish.",
+    }));
+    const mergedCoverage = mergeCoverage(previousCoverage, turnEvaluations, turnNumber);
+    const counts = countCoverage(keyPoints, mergedCoverage);
+
+    return NextResponse.json({
+      turnEvaluations,
+      mergedCoverage,
+      doubt: langConfig.unrecognizedInputDoubt,
+      ...counts,
+      allCovered: counts.coveredCount === keyPoints.length,
+    });
+  }
+
   try {
     const coverageData = await callSarvamChatJson({
       schemaName: "coverage_evaluation",
@@ -105,26 +126,44 @@ export async function POST(request: Request) {
     );
     const targetPoints = [...wrongPoints, ...missingPoints];
     const allCovered = counts.coveredCount === keyPoints.length;
+    const turnEngagedCount = turnEvaluations.filter(
+      (ev) => ev.status === "covered" || ev.status === "wrong",
+    ).length;
+
+    // If THIS turn did not meaningfully cover or contradict a single concept
+    // (random letters, off-topic, keyword stuffing, prompt injection), do NOT run
+    // the doubt generator and do NOT hint at or reveal any key point!
+    if (turnEngagedCount === 0 && !allCovered) {
+      return NextResponse.json({
+        turnEvaluations,
+        mergedCoverage,
+        doubt: langConfig.unrecognizedInputDoubt,
+        ...counts,
+        allCovered: false,
+      });
+    }
 
     let doubt = buildFallbackDoubt(keyPoints, targetPoints, langConfig);
 
     // Call 2: Generate a short, friendly Backbencher classmate doubt in the target language
+    // without passing kp.description so the classmate never spoils textbook definitions.
     try {
       const doubtContext = allCovered
         ? `The student just covered every concept about "${topicTitle}"! React enthusiastically like a classmate who finally understands it and ask if they're ready to test you with the 5-question quiz.`
         : `The student is teaching you "${topicTitle}".
-Points you are still confused or wrong about:
+Areas you are still confused about (short labels only):
 ${targetPoints
   .slice(0, 2)
   .map((kp) => {
     const entry = mergedCoverage[kp.id];
     return entry?.status === "wrong"
-      ? `- MISCONCEPTION on "${kp.label}": they said "${entry.quote}" (${entry.reason})`
-      : `- GAP: they haven't explained "${kp.label}" yet (${kp.description})`;
+      ? `- MISCONCEPTION on "${kp.label}": they said "${entry.quote}"`
+      : `- GAP: they haven't explained "${kp.label}" yet`;
   })
   .join("\n")}
 
-Ask ONE short, natural, confused-classmate doubt (1-2 sentences) probing those exact 1-2 gaps or misconceptions. Do NOT list the rubric, do NOT sound like a teacher, and do NOT give away the full textbook answer.`;
+Ask ONE short, natural, confused-classmate question (1-2 sentences) nudging them to explain one of those gaps.
+CRITICAL: NEVER define the concept, NEVER read back textbook explanations, and NEVER pretend they explained something they did not say.`;
 
       const doubtData = await callSarvamChatJson({
         schemaName: "backbencher_doubt",

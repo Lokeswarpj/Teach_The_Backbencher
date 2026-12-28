@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   countCoverage,
   enforceQuotesOnTurn,
+  isLikelyGibberish,
   isTrivialOrEmptyExplanation,
   mergeCoverage,
   scoreExam,
@@ -64,6 +65,28 @@ describe("isTrivialOrEmptyExplanation", () => {
   it("allows real explanations", () => {
     expect(
       isTrivialOrEmptyExplanation("A stack is LIFO where the last item leaves first."),
+    ).toBe(false);
+  });
+});
+
+describe("isLikelyGibberish", () => {
+  it("flags random keyboard mashing, repeated chars, and pure digits", () => {
+    expect(isLikelyGibberish("asdfghjklqwert")).toBe(true);
+    expect(isLikelyGibberish("fghjkl dfghjkl")).toBe(true);
+    expect(isLikelyGibberish("zzzzzzzzzz")).toBe(true);
+    expect(isLikelyGibberish("1234567890")).toBe(true);
+    expect(isLikelyGibberish("jklmnopqr")).toBe(true);
+  });
+
+  it("allows normal English, code-mixed, and Indic script explanations", () => {
+    expect(
+      isLikelyGibberish("Overfitting means the model memorizes training noise."),
+    ).toBe(false);
+    expect(
+      isLikelyGibberish("Stack andre LIFO, queue andre FIFO."),
+    ).toBe(false);
+    expect(
+      isLikelyGibberish("ಓವರ್‌ಫಿಟ್ಟಿಂಗ್ ಅಂದ್ರೆ ಮಾಡೆಲ್ ಟ್ರೇನಿಂಗ್ ನಾಯ್ಸ್ ನೆನಪಿಟ್ಟುಕೊಳ್ಳುತ್ತದೆ."),
     ).toBe(false);
   });
 });

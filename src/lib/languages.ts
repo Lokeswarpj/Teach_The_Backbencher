@@ -6,6 +6,7 @@ export interface LanguageConfig {
   nativeName: string;
   promptInstruction: string;
   emptyInputDoubt: string;
+  unrecognizedInputDoubt: string;
   allCoveredDoubt: string;
   fallbackDoubtPrefix: string;
   fallbackPassedPrefix: string;
@@ -29,6 +30,8 @@ export const SUPPORTED_LANGUAGES: LanguageConfig[] = [
       "Respond in casual, natural Indian English like a curious college backbencher talking to a friend.",
     emptyInputDoubt:
       "Wait, I didn't catch anything! Give me a quick explanation in your own words so I can actually learn this.",
+    unrecognizedInputDoubt:
+      "Huh? That looked like random letters or off-topic stuff — I understood zero! Explain the actual topic in plain words so I can learn it.",
     allCoveredDoubt:
       "Oh! That actually clicked completely. I think I've got every piece now — ready to quiz me on the 5-question test?",
     fallbackDoubtPrefix: "Wait, I'm still confused about one part — can you explain ",
@@ -56,6 +59,8 @@ export const SUPPORTED_LANGUAGES: LanguageConfig[] = [
       "Respond in natural, friendly spoken Kannada (Kanglish/everyday college Kannada in Kannada script, keeping standard CS technical terms clear).",
     emptyInputDoubt:
       "ಅಯ್ಯೋ, ಏನೂ ಕೇಳಿಸಲಿಲ್ಲ! ನಿನ್ನ ಸ್ವಂತ ಮಾತಿನಲ್ಲಿ ಸ್ವಲ್ಪ ವಿವರಿಸಿ ಹೇಳು, ನಾನು ಕಲಿತೀನಿ.",
+    unrecognizedInputDoubt:
+      "ಅಯ್ಯೋ, ಇದು ಏನೋ ಗೊತ್ತಾಗದ ಅಕ್ಷರಗಳ ತರ ಇದೆ — ನನಗೆ ಏನೂ ಅರ್ಥ ಆಗಲಿಲ್ಲ! ದಯವಿಟ್ಟು ನಿಜವಾದ ಟಾಪಿಕ್‌ನ್ನು ಸರಳವಾಗಿ ವಿವರಿಸು.",
     allCoveredDoubt:
       "ಓಹ್, ಈಗ ಪೂರ್ತಿ ಅರ್ಥ ಆಯ್ತು! ನಾನು 5-ಪ್ರಶ್ನೆಗಳ ಟೆಸ್ಟ್‌ಗೆ ರೆಡಿ ಇದ್ದೀನಿ — ಶುರು ಮಾಡೋಣ್ವಾ?",
     fallbackDoubtPrefix: "ಒಂದು ನಿಮಿಷ, ನನಗೆ ಇನ್ನೂ ಗೊಂದಲ ಇದೆ — ಸ್ವಲ್ಪ ಇದನ್ನ ವಿವರಿಸ್ತೀಯಾ: ",
@@ -83,6 +88,8 @@ export const SUPPORTED_LANGUAGES: LanguageConfig[] = [
       "Respond in natural, casual spoken Hindi (everyday college Hinglish in Devanagari script, keeping standard CS technical terms clear).",
     emptyInputDoubt:
       "अरे, कुछ सुनाई नहीं दिया! अपने शब्दों में थोड़ा समझाओ ना, तभी तो मैं सीख पाऊँगा।",
+    unrecognizedInputDoubt:
+      "अरे यार, ये क्या अजीब अक्षर या कुछ और लिख दिया — मुझे ज़रा भी समझ नहीं आया! असली topic आसान शब्दों में समझाओ।",
     allCoveredDoubt:
       "ओह, अब पूरा concept समझ आ गया! चलो अब 5-सवाल वाला टेस्ट लेते हैं?",
     fallbackDoubtPrefix: "रुको यार, एक चीज़ अभी भी clear नहीं हुई — थोड़ा ये समझाओगे: ",
@@ -110,6 +117,8 @@ export const SUPPORTED_LANGUAGES: LanguageConfig[] = [
       "Respond in natural, friendly spoken Tamil (everyday college Tamil in Tamil script, keeping standard CS technical terms clear).",
     emptyInputDoubt:
       "அட, ஒண்ணுமே கேக்கல! உன் சொந்த வார்த்தைகளில் கொஞ்சம் புரியற மாதிரி சொல்லேன்.",
+    unrecognizedInputDoubt:
+      "என்னப்பா, இது சம்பந்தமில்லாம ஏதோ எழுத்துங்க மாதிரி இருக்கு — ஒண்ணுமே புரியல! நிஜமான டாபிக்கை எளிமையா சொல்லு.",
     allCoveredDoubt:
       "ஓ, இப்போ முழுசா புரிஞ்சிருச்சு! 5-கேள்வி டெஸ்ட் எழுதலாமா?",
     fallbackDoubtPrefix: "ஒரு நிமிஷம், எனக்கு இன்னும் ஒரு சந்தேகம் இருக்கு — இத கொஞ்சம் விளக்குவியா: ",
@@ -137,6 +146,8 @@ export const SUPPORTED_LANGUAGES: LanguageConfig[] = [
       "Respond in natural, friendly spoken Telugu (everyday college Telugu in Telugu script, keeping standard CS technical terms clear).",
     emptyInputDoubt:
       "అయ్యో, ఏమీ వినిపించలేదు! నీ సొంత మాటల్లో కొంచెం వివరంగా చెప్పు, అప్పుడు నేర్చుకుంటాను.",
+    unrecognizedInputDoubt:
+      "ఏంటిది, అర్థం కాని అక్షరాలు లేదా సంబంధం లేని మాటలా ఉన్నాయి — నాకు ఏమీ అర్థం కాలేదు! అసలు టాపిక్‌ను సింపుల్‌గా చెప్పు.",
     allCoveredDoubt:
       "ఓహ్, ఇప్పుడు మొత్తం అర్థమైంది! 5-ప్రశ్నల టెస్ట్ రాసేయమంటావా?",
     fallbackDoubtPrefix: "ఒక్క నిమిషం, నాకు ఇంకా డౌట్ ఉంది — కొంచెం ఇది చెప్తావా: ",
