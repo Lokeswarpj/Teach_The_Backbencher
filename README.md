@@ -11,7 +11,7 @@
 ![Unit Tests](https://img.shields.io/badge/Tests-41%2F41_passing-1A7F37?style=flat-square)
 ![Live Eval](https://img.shields.io/badge/Live_Eval-14%2F15_exact-FFD84D?style=flat-square&labelColor=1F2421)
 
-> **Live App:** *(add your Vercel URL after deploying)* · **Demo Video:** *(add your demo video URL)*
+> **Live App:** [teach-the-backbencher.vercel.app](https://teach-the-backbencher.vercel.app) · **Demo Video:** *(add your demo video URL)*
 
 ---
 
