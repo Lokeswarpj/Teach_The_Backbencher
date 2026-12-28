@@ -99,6 +99,7 @@ export const EvaluateRequestSchema = z.object({
   previousCoverage: CoverageMapSchema.default({}),
   language: LanguageCodeSchema.default("en-IN"),
   turnNumber: z.number().int().min(1).max(100).default(1),
+  sessionId: z.string().trim().min(1).max(128).optional(),
 });
 
 export const ModelPointEvalSchema = z.object({
@@ -120,6 +121,7 @@ export const ExamRequestSchema = z.object({
   topic: TopicSchema,
   coverage: CoverageMapSchema,
   language: LanguageCodeSchema.default("en-IN"),
+  sessionId: z.string().trim().min(1).max(128).optional(),
 });
 
 export const ModelExamAnswersSchema = z.object({
@@ -161,6 +163,7 @@ export const MisconceptionJudgeRequestSchema = z.object({
   correctIdea: z.string().trim().min(4).max(500),
   reply: z.string().max(3000),
   language: LanguageCodeSchema.default("en-IN"),
+  sessionId: z.string().trim().min(1).max(128).optional(),
 });
 
 export const ModelMisconceptionResponseSchema = z.object({

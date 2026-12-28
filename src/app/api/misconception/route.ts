@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const { statement, correctIdea, reply } = parsed.data;
+  const { statement, correctIdea, reply, sessionId } = parsed.data;
 
   // Short-circuit empty replies and bare "no" / "wrong" rejections so they are ALWAYS "unclear"
   if (isBareNegationOrEmpty(reply)) {
@@ -48,6 +48,7 @@ export async function POST(request: Request) {
       maxTokens: 3000,
       reasoningEffort: "low",
       timeoutMs: 35000,
+      sessionAffinity: sessionId,
       messages: [
         {
           role: "system",

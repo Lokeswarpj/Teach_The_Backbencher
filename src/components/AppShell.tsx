@@ -216,6 +216,7 @@ export function AppShell() {
             topic: activeTopic,
             coverage: activeSession.coverage,
             language: state.preferences.language,
+            sessionId: activeSession.id,
           }),
           signal: controller.signal,
         });

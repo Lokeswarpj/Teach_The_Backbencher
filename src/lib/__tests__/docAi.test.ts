@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { extractTextFromDocAiResults } from "../docAi";
+import { parseRetryAfterMs } from "../sarvam";
 import { TranslateRequestSchema } from "../schemas";
 
 describe("extractTextFromDocAiResults", () => {
@@ -90,5 +91,21 @@ describe("TranslateRequestSchema", () => {
         target_language_code: "fr-FR",
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("parseRetryAfterMs", () => {
+  it("parses numeric seconds and millisecond headers clamped safely", () => {
+    expect(parseRetryAfterMs("2", 0, false)).toBe(2000);
+    expect(parseRetryAfterMs("99", 0, false)).toBe(6000);
+    expect(parseRetryAfterMs("0", 0, false)).toBe(250);
+    expect(parseRetryAfterMs("750", 0, true)).toBe(750);
+  });
+
+  it("falls back to bounded exponential backoff when header is missing", () => {
+    expect(parseRetryAfterMs(null, 0)).toBe(400);
+    expect(parseRetryAfterMs(null, 1)).toBe(800);
+    expect(parseRetryAfterMs(null, 2)).toBe(1600);
+    expect(parseRetryAfterMs(null, 5)).toBe(4000);
   });
 });

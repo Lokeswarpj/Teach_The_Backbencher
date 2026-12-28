@@ -63,6 +63,75 @@ export interface ChatMessage {
   content: string;
 }
 
+export function parseRetryAfterMs(
+  headerValue: string | null | undefined,
+  attempt: number,
+  isMsHeader = false,
+): number {
+  if (headerValue) {
+    const trimmed = headerValue.trim();
+    const numeric = Number(trimmed);
+    if (Number.isFinite(numeric) && numeric >= 0) {
+      const ms = isMsHeader ? numeric : numeric * 1000;
+      return Math.min(6000, Math.max(250, Math.round(ms)));
+    }
+    const parsedDate = Date.parse(trimmed);
+    if (Number.isFinite(parsedDate)) {
+      const delta = parsedDate - Date.now();
+      return Math.min(6000, Math.max(250, delta));
+    }
+  }
+  return Math.min(4000, 400 * Math.pow(2, attempt));
+}
+
+function delayMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Retries transient Sarvam 429 (rate limit) and 5xx responses with bounded exponential
+ * backoff honoring Retry-After / Retry-After-Ms. Never retries 400/401/403/422 or timeouts.
+ */
+export async function fetchWithRetry(
+  url: string,
+  init: RequestInit,
+  options: { timeoutMs?: number; maxRetries?: number } = {},
+): Promise<Response> {
+  const { timeoutMs = 40000, maxRetries = 2 } = options;
+  let lastResponse: Response | null = null;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const response = await fetch(url, {
+        ...init,
+        signal: controller.signal,
+      });
+
+      const retryable = response.status === 429 || response.status >= 500;
+      if (!retryable || attempt === maxRetries) {
+        return response;
+      }
+
+      lastResponse = response;
+      const retryAfterMsHeader = response.headers.get("retry-after-ms");
+      const retryAfterHeader = response.headers.get("retry-after");
+      const waitMs = retryAfterMsHeader
+        ? parseRetryAfterMs(retryAfterMsHeader, attempt, true)
+        : parseRetryAfterMs(retryAfterHeader, attempt, false);
+
+      await response.text().catch(() => "");
+      await delayMs(waitMs);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  return lastResponse!;
+}
+
 export interface CallSarvamChatJsonOptions<T> {
   messages: ChatMessage[];
   schemaName: string;
@@ -72,6 +141,7 @@ export interface CallSarvamChatJsonOptions<T> {
   maxTokens?: number;
   reasoningEffort?: "low" | "medium" | "high" | null;
   timeoutMs?: number;
+  sessionAffinity?: string;
 }
 
 interface SarvamChatResponse {
@@ -98,6 +168,7 @@ async function runSingleChatAttempt<T>(
     maxTokens = 4500,
     reasoningEffort = "low",
     timeoutMs = 40000,
+    sessionAffinity,
   } = options;
 
   const body: Record<string, unknown> = {
@@ -121,20 +192,26 @@ async function runSingleChatAttempt<T>(
     };
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    "api-subscription-key": apiKey,
+  };
+  const affinity = sessionAffinity?.trim();
+  if (affinity) {
+    headers["x-session-affinity"] = affinity.slice(0, 128);
+  }
 
   let response: Response;
   try {
-    response = await fetch(SARVAM_CHAT_ENDPOINT, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "api-subscription-key": apiKey,
+    response = await fetchWithRetry(
+      SARVAM_CHAT_ENDPOINT,
+      {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
       },
-      body: JSON.stringify(body),
-      signal: controller.signal,
-    });
+      { timeoutMs, maxRetries: 2 },
+    );
   } catch (err) {
     if (err instanceof Error && err.name === "AbortError") {
       throw new SarvamApiError(
@@ -147,8 +224,6 @@ async function runSingleChatAttempt<T>(
       "Could not reach Sarvam right now. Please check your connection and retry.",
       err instanceof Error ? err.message : String(err),
     );
-  } finally {
-    clearTimeout(timer);
   }
 
   if (!response.ok) {

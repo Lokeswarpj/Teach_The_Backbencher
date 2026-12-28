@@ -47,7 +47,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const { topicTitle, keyPoints, explanation, previousCoverage, language, turnNumber } =
+  const { topicTitle, keyPoints, explanation, previousCoverage, language, turnNumber, sessionId } =
     parsed.data;
   const langConfig = getLanguageConfig(language);
 
@@ -99,6 +99,7 @@ export async function POST(request: Request) {
       maxTokens: 4500,
       reasoningEffort: "low",
       timeoutMs: 40000,
+      sessionAffinity: sessionId,
       messages: [
         {
           role: "system",
@@ -172,6 +173,7 @@ CRITICAL: NEVER define the concept, NEVER read back textbook explanations, and N
         maxTokens: 4500,
         reasoningEffort: "low",
         timeoutMs: 35000,
+        sessionAffinity: sessionId,
         messages: [
           {
             role: "system",

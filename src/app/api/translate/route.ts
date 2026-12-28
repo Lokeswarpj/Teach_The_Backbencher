@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 import {
+  fetchWithRetry,
   getSarvamApiKey,
   mapRouteError,
   SARVAM_TRANSLATE_ENDPOINT,
 } from "@/lib/sarvam";
 import { TranslateRequestSchema } from "@/lib/schemas";
+
+const TRANSLATE_CONCURRENCY = 4;
 
 async function translateSingleText(
   apiKey: string,
@@ -12,25 +15,25 @@ async function translateSingleText(
   sourceLanguage: string,
   targetLanguage: string,
 ): Promise<string> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
-
   try {
-    const response = await fetch(SARVAM_TRANSLATE_ENDPOINT, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "api-subscription-key": apiKey,
+    const response = await fetchWithRetry(
+      SARVAM_TRANSLATE_ENDPOINT,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "api-subscription-key": apiKey,
+        },
+        body: JSON.stringify({
+          input: text,
+          source_language_code: sourceLanguage,
+          target_language_code: targetLanguage,
+          model: "mayura:v1",
+          mode: "modern-colloquial",
+        }),
       },
-      body: JSON.stringify({
-        input: text,
-        source_language_code: sourceLanguage,
-        target_language_code: targetLanguage,
-        model: "mayura:v1",
-        mode: "modern-colloquial",
-      }),
-      signal: controller.signal,
-    });
+      { timeoutMs: 15000, maxRetries: 2 },
+    );
 
     if (!response.ok) {
       return text;
@@ -42,9 +45,26 @@ async function translateSingleText(
       : text;
   } catch {
     return text;
-  } finally {
-    clearTimeout(timer);
   }
+}
+
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  limit: number,
+  worker: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+
+  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (nextIndex < items.length) {
+      const current = nextIndex++;
+      results[current] = await worker(items[current]);
+    }
+  });
+
+  await Promise.all(runners);
+  return results;
 }
 
 export async function POST(request: Request) {
@@ -73,10 +93,10 @@ export async function POST(request: Request) {
   try {
     const apiKey = getSarvamApiKey();
     const uniqueTexts = Array.from(new Set(texts));
-    const results = await Promise.all(
-      uniqueTexts.map((text) =>
-        translateSingleText(apiKey, text, source_language_code, target_language_code),
-      ),
+    const results = await mapWithConcurrency(
+      uniqueTexts,
+      TRANSLATE_CONCURRENCY,
+      (text) => translateSingleText(apiKey, text, source_language_code, target_language_code),
     );
     const cache = new Map<string, string>();
     uniqueTexts.forEach((orig, idx) => cache.set(orig, results[idx]));

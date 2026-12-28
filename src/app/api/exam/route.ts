@@ -20,7 +20,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const { topic, coverage, language } = parsed.data;
+  const { topic, coverage, language, sessionId } = parsed.data;
   const langConfig = getLanguageConfig(language);
 
   // Code ALWAYS computes the exact exam score first — the model never decides pass/fail.
@@ -85,6 +85,7 @@ Never taught (missing): ${missingLabels || "none"}`;
       maxTokens: 4500,
       reasoningEffort: "low",
       timeoutMs: 40000,
+      sessionAffinity: sessionId,
       messages: [
         {
           role: "system",

@@ -322,6 +322,7 @@ export function TeachView({
               correctIdea: misconception.correctIdea,
               reply: trimmed,
               language,
+              sessionId: session.id,
             }),
             signal: controller.signal,
           });
@@ -410,6 +411,7 @@ export function TeachView({
             previousCoverage: session.coverage,
             language,
             turnNumber: nextTurnNumber,
+            sessionId: session.id,
           }),
           signal: controller.signal,
         });
