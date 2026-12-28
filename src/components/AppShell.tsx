@@ -11,6 +11,7 @@ import {
   saveAppState,
   upsertSession,
 } from "@/lib/storage";
+import { countCoverage } from "@/lib/scoring";
 import { BUILT_IN_TOPICS, findTopicById } from "@/lib/topics";
 import type {
   ExamResult,
@@ -88,6 +89,31 @@ export function AppShell() {
     if (!activeSession || activeSession.examHistory.length < 2) return null;
     return activeSession.examHistory[activeSession.examHistory.length - 2].score;
   }, [activeSession]);
+
+  const resumeSession = state.sessions.find(
+    (s) =>
+      (s.turns.length > 0 || s.examHistory.length > 0) &&
+      Boolean(findTopicById(s.topicId, state.customTopics)),
+  );
+  const resumeTopic = resumeSession
+    ? findTopicById(resumeSession.topicId, state.customTopics)
+    : undefined;
+  const resumeLastExam =
+    resumeSession && resumeSession.examHistory.length > 0
+      ? resumeSession.examHistory[resumeSession.examHistory.length - 1]
+      : null;
+  const resumeInfo =
+    resumeSession && resumeTopic
+      ? {
+          sessionId: resumeSession.id,
+          topicTitle: resumeTopic.title,
+          coveredCount: countCoverage(resumeTopic.keyPoints, resumeSession.coverage).coveredCount,
+          totalPoints: resumeTopic.keyPoints.length,
+          latestExamScore: resumeLastExam
+            ? `${resumeLastExam.score}/${resumeLastExam.total}`
+            : null,
+        }
+      : null;
 
   function startTopic(topic: Topic) {
     setExamError(null);
@@ -291,6 +317,8 @@ export function AppShell() {
             builtInTopics={BUILT_IN_TOPICS}
             customTopics={state.customTopics}
             progressMap={progressMap}
+            resumeInfo={resumeInfo}
+            onResumeSession={handleSelectSession}
             onStartTopic={startTopic}
             onStartPrimary={() => startTopic(BUILT_IN_TOPICS[0])}
             onOpenNotesBuilder={() => {

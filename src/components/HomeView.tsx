@@ -4,10 +4,20 @@ import { Plus, Trash2 } from "lucide-react";
 import type { Topic, TopicProgress } from "@/lib/types";
 import { PeekingBackbencher } from "./BackbencherSvg";
 
+export interface ResumeSessionInfo {
+  sessionId: string;
+  topicTitle: string;
+  coveredCount: number;
+  totalPoints: number;
+  latestExamScore: string | null;
+}
+
 interface HomeViewProps {
   builtInTopics: Topic[];
   customTopics: Topic[];
   progressMap: Record<string, TopicProgress>;
+  resumeInfo?: ResumeSessionInfo | null;
+  onResumeSession?: (sessionId: string) => void;
   onStartTopic: (topic: Topic) => void;
   onStartPrimary: () => void;
   onOpenNotesBuilder: () => void;
@@ -39,6 +49,8 @@ export function HomeView({
   builtInTopics,
   customTopics,
   progressMap,
+  resumeInfo,
+  onResumeSession,
   onStartTopic,
   onStartPrimary,
   onOpenNotesBuilder,
@@ -92,6 +104,22 @@ export function HomeView({
               Pick a notebook ↓
             </button>
           </div>
+
+          {resumeInfo && onResumeSession && (
+            <button
+              type="button"
+              onClick={() => onResumeSession(resumeInfo.sessionId)}
+              className="animate-chalk-fade mt-5 inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#FFD84D]/55 bg-[#10352A]/85 px-4 py-1.5 font-body text-[13px] font-bold text-[#FFD84D] transition-colors hover:bg-[#FFD84D] hover:text-[#1F2421]"
+            >
+              <span>
+                Resume {resumeInfo.topicTitle} ·{" "}
+                {resumeInfo.latestExamScore
+                  ? `Score ${resumeInfo.latestExamScore}`
+                  : `${resumeInfo.coveredCount}/${resumeInfo.totalPoints} clicked`}
+              </span>
+              <span aria-hidden="true">→</span>
+            </button>
+          )}
         </div>
 
         {/* Student peeking over wooden desk ledge with eyes following cursor */}
@@ -270,6 +298,11 @@ export function HomeView({
               </div>
             )}
           </div>
+
+          {/* Subtle Sarvam AI stack footer */}
+          <footer className="mt-14 border-t border-dashed border-[#F7F5E9]/20 pt-6 text-center font-body text-[12px] font-semibold text-[#F7F5E9]/65">
+            Powered by Sarvam-105B · Saaras v4 · Bulbul v3 · Mayura v1 · Document AI
+          </footer>
         </div>
       </section>
     </div>

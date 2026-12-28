@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronDown, ChevronUp, Loader2, Mic, Square } from "lucide-react";
-import { getLanguageConfig } from "@/lib/languages";
+import { formatOpeningChit, getLanguageConfig } from "@/lib/languages";
 import {
   applyMisconceptionOutcome,
   countCoverage,
@@ -92,9 +92,11 @@ export function TeachView({
     ? session.misconceptionState?.status === "asked_why"
       ? langConfig.misconceptionButWhy
       : localizedStatement
-    : latestTurn?.doubt ??
-      `Pssst… I bunked the lecture on ${topic.title}. Explain it fast before sir comes back!`;
+    : latestTurn?.doubt ?? formatOpeningChit(language, topic.title);
   const allCovered = counts.coveredCount === topic.keyPoints.length;
+  const prevCoveredCount =
+    session.turns.length >= 2 ? session.turns[session.turns.length - 2].coveredCount : 0;
+  const turnDelta = latestTurn ? latestTurn.coveredCount - prevCoveredCount : 0;
 
   // Determine live student reaction mood
   let mood: BackbencherMood = "idle";
@@ -533,6 +535,44 @@ export function TeachView({
             <p className="mt-1 font-body text-[13px] font-semibold text-[#F7F5E9]/80">
               Speak or write in {langConfig.name}. Code verifies every quote.
             </p>
+
+            {/* 8-segment chalk progress bar (counts grouped, never spoils order/labels) */}
+            <div className="mt-3 flex flex-wrap items-center gap-2.5">
+              <div
+                role="progressbar"
+                aria-label="Key ideas covered"
+                aria-valuemin={0}
+                aria-valuemax={topic.keyPoints.length}
+                aria-valuenow={counts.coveredCount}
+                className="flex flex-1 max-w-[240px] items-center gap-1.5"
+              >
+                {Array.from({ length: topic.keyPoints.length }, (_, idx) => {
+                  const colorClass =
+                    idx < counts.coveredCount
+                      ? "bg-[#FFD84D]"
+                      : idx < counts.coveredCount + counts.wrongCount
+                        ? "bg-[#E5383B]"
+                        : "bg-[#F7F5E9]/20";
+                  return (
+                    <span
+                      key={idx}
+                      className={`h-2 flex-1 rounded-full transition-colors duration-300 ${colorClass}`}
+                    />
+                  );
+                })}
+              </div>
+
+              {latestTurn && turnDelta > 0 && (
+                <span className="rounded-full bg-[#FFD84D]/20 px-2.5 py-0.5 font-body text-[11px] font-extrabold text-[#FFD84D]">
+                  +{turnDelta} idea{turnDelta === 1 ? "" : "s"} clicked!
+                </span>
+              )}
+              {latestTurn && turnDelta < 0 && (
+                <span className="rounded-full bg-[#E5383B]/25 px-2.5 py-0.5 font-body text-[11px] font-extrabold text-[#FFD84D]">
+                  Credit revoked — clarify mix-up
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
@@ -655,12 +695,18 @@ export function TeachView({
             id="explanation-input"
             value={explanation}
             onChange={(e) => setExplanation(e.target.value.slice(0, MAX_EXPLANATION_CHARS))}
+            onKeyDown={(e) => {
+              if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+                e.preventDefault();
+                void handleSubmitExplanation();
+              }
+            }}
             rows={5}
             placeholder="Write or speak in English, Kannada, Hindi, Tamil, Telugu, or mixed speech…"
             className="w-full resize-y bg-transparent font-body text-[16px] leading-[30px] font-semibold text-[#2440B3] placeholder:text-[#2440B3]/45 focus:outline-none"
           />
           <div className="mt-1 flex items-center justify-between border-t border-dashed border-[#2440B3]/25 pt-2 font-body text-[12px] font-bold text-[#525952]">
-            <span>Keep quotes clear — no buzzword lists.</span>
+            <span>Keep quotes clear · Ctrl+Enter to send</span>
             <span>
               {explanation.length}/{MAX_EXPLANATION_CHARS}
             </span>

@@ -5,6 +5,7 @@ export interface LanguageConfig {
   name: string;
   nativeName: string;
   promptInstruction: string;
+  openingChitTemplate: string;
   emptyInputDoubt: string;
   unrecognizedInputDoubt: string;
   allCoveredDoubt: string;
@@ -28,6 +29,8 @@ export const SUPPORTED_LANGUAGES: LanguageConfig[] = [
     nativeName: "English",
     promptInstruction:
       "Respond in casual, natural Indian English like a curious college backbencher talking to a friend.",
+    openingChitTemplate:
+      "Pssst… I bunked the lecture on {topic}. Explain it fast before sir comes back!",
     emptyInputDoubt:
       "Wait, I didn't catch anything! Give me a quick explanation in your own words so I can actually learn this.",
     unrecognizedInputDoubt:
@@ -57,6 +60,8 @@ export const SUPPORTED_LANGUAGES: LanguageConfig[] = [
     nativeName: "ಕನ್ನಡ",
     promptInstruction:
       "Respond in natural, friendly spoken Kannada (Kanglish/everyday college Kannada in Kannada script, keeping standard CS technical terms clear).",
+    openingChitTemplate:
+      "ಪಿಸು… ನಾನು {topic} ಕ್ಲಾಸ್ ಬಂಕ್ ಮಾಡಿದ್ದೀನಿ! ಸರ್ ಬರೋದರೊಳಗೆ ಬೇಗ ಅರ್ಥ ಮಾಡ್ಸೋ.",
     emptyInputDoubt:
       "ಅಯ್ಯೋ, ಏನೂ ಕೇಳಿಸಲಿಲ್ಲ! ನಿನ್ನ ಸ್ವಂತ ಮಾತಿನಲ್ಲಿ ಸ್ವಲ್ಪ ವಿವರಿಸಿ ಹೇಳು, ನಾನು ಕಲಿತೀನಿ.",
     unrecognizedInputDoubt:
@@ -86,6 +91,8 @@ export const SUPPORTED_LANGUAGES: LanguageConfig[] = [
     nativeName: "हिन्दी",
     promptInstruction:
       "Respond in natural, casual spoken Hindi (everyday college Hinglish in Devanagari script, keeping standard CS technical terms clear).",
+    openingChitTemplate:
+      "अरे सुन… मैंने {topic} वाली क्लास बंक कर दी! सर के आने से पहले जल्दी समझा दे ना।",
     emptyInputDoubt:
       "अरे, कुछ सुनाई नहीं दिया! अपने शब्दों में थोड़ा समझाओ ना, तभी तो मैं सीख पाऊँगा।",
     unrecognizedInputDoubt:
@@ -115,6 +122,8 @@ export const SUPPORTED_LANGUAGES: LanguageConfig[] = [
     nativeName: "தமிழ்",
     promptInstruction:
       "Respond in natural, friendly spoken Tamil (everyday college Tamil in Tamil script, keeping standard CS technical terms clear).",
+    openingChitTemplate:
+      "ஏய் கேளு… நான் {topic} கிளாஸ் கட் அடிச்சிட்டேன்! சார் வர்றதுக்குள்ள சீக்கிரம் புரிய வை.",
     emptyInputDoubt:
       "அட, ஒண்ணுமே கேக்கல! உன் சொந்த வார்த்தைகளில் கொஞ்சம் புரியற மாதிரி சொல்லேன்.",
     unrecognizedInputDoubt:
@@ -144,6 +153,8 @@ export const SUPPORTED_LANGUAGES: LanguageConfig[] = [
     nativeName: "తెలుగు",
     promptInstruction:
       "Respond in natural, friendly spoken Telugu (everyday college Telugu in Telugu script, keeping standard CS technical terms clear).",
+    openingChitTemplate:
+      "ఒరేయ్ విను… నేను {topic} క్లాస్ బంక్ కొట్టాను! సార్ రాకముందే త్వరగా అర్థమయ్యేలా చెప్పు.",
     emptyInputDoubt:
       "అయ్యో, ఏమీ వినిపించలేదు! నీ సొంత మాటల్లో కొంచెం వివరంగా చెప్పు, అప్పుడు నేర్చుకుంటాను.",
     unrecognizedInputDoubt:
@@ -175,4 +186,8 @@ export const LANGUAGE_MAP: Record<LanguageCode, LanguageConfig> = Object.fromEnt
 
 export function getLanguageConfig(code: LanguageCode): LanguageConfig {
   return LANGUAGE_MAP[code] ?? LANGUAGE_MAP["en-IN"];
+}
+
+export function formatOpeningChit(code: LanguageCode, topicTitle: string): string {
+  return getLanguageConfig(code).openingChitTemplate.replace("{topic}", topicTitle);
 }
