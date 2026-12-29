@@ -245,8 +245,9 @@ export function TeachView({
       };
 
       recorder.onstop = () => {
-        const recordedType = recorder.mimeType || mimeType || "audio/webm";
-        const blob = new Blob(chunksRef.current, { type: recordedType });
+        const rawType = recorder.mimeType || mimeType || "audio/webm";
+        const cleanMime = rawType.split(";")[0].trim().toLowerCase() || "audio/webm";
+        const blob = new Blob(chunksRef.current, { type: cleanMime });
         chunksRef.current = [];
         cleanupStream();
         void transcribeAudio(blob);

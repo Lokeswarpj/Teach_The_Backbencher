@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { getSarvamApiKey, mapRouteError, SARVAM_STT_ENDPOINT } from "@/lib/sarvam";
+import {
+  fetchWithRetry,
+  getSarvamApiKey,
+  mapRouteError,
+  SARVAM_STT_ENDPOINT,
+} from "@/lib/sarvam";
 import { LanguageCodeSchema } from "@/lib/schemas";
 
 const MAX_AUDIO_BYTES = 10 * 1024 * 1024; // 10 MB safety cap for 30s clips
@@ -56,18 +61,24 @@ export async function POST(request: Request) {
     const apiKey = getSarvamApiKey();
     const upstreamForm = new FormData();
 
+    // Sarvam /speech-to-text rejects MIME parameters like "audio/webm;codecs=opus" (400).
+    // Strip everything after ";" so only the base audio MIME type is forwarded.
+    const cleanMime = (file.type || "").split(";")[0].trim().toLowerCase() || "audio/webm";
+    const audioBytes = await file.arrayBuffer();
+    const normalizedBlob = new Blob([audioBytes], { type: cleanMime });
+
     const filename =
       file instanceof File && file.name
         ? file.name
-        : file.type.includes("mp4")
+        : cleanMime.includes("mp4")
           ? "recording.mp4"
-          : file.type.includes("ogg")
+          : cleanMime.includes("ogg")
             ? "recording.ogg"
-            : file.type.includes("wav")
+            : cleanMime.includes("wav")
               ? "recording.wav"
               : "recording.webm";
 
-    upstreamForm.append("file", file, filename);
+    upstreamForm.append("file", normalizedBlob, filename);
     upstreamForm.append("model", "saaras:v4");
     upstreamForm.append("mode", "codemix");
 
@@ -78,22 +89,17 @@ export async function POST(request: Request) {
       upstreamForm.append("keyterms", JSON.stringify(sanitizedKeyterms));
     }
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20000);
-
-    let response: Response;
-    try {
-      response = await fetch(SARVAM_STT_ENDPOINT, {
+    const response = await fetchWithRetry(
+      SARVAM_STT_ENDPOINT,
+      {
         method: "POST",
         headers: {
           "api-subscription-key": apiKey,
         },
         body: upstreamForm,
-        signal: controller.signal,
-      });
-    } finally {
-      clearTimeout(timer);
-    }
+      },
+      { timeoutMs: 20000, maxRetries: 2 },
+    );
 
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) {
